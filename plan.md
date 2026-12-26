@@ -32,8 +32,8 @@
 |---|---|
 | **TypeScript** | Rich data model (ranks, tracks, edges, unions for roll outcomes). Types are executable documentation and protect against magic numbers. |
 | **Node.js ≥ 22** | Filesystem, HTTP, `async/await`, no build step to debug. |
-| **Vitest** | Fast unit tests, native TypeScript. Test-driven build (Red → Green). |
-| **Zod** | Single boundary for untrusted input (files **and** model responses). Validated schemas instead of `as` casts. |
+| **Vitest** | Fast unit tests, native TypeScript. Test-driven build (Red → Green). Taught in **T1**. |
+| **Zod** | Single boundary for untrusted input (files **and** model responses). Validated schemas instead of `as` casts. Taught in **T2**. |
 | **npm** | Single package, no monorepo → no workspace setup and no second command syntax; `npm install` / `npm test` / `npm run typecheck` are familiar. **pnpm would be equivalent** (stricter `node_modules`, consistency with the Foundry project) — pure tooling choice, not design. |
 | **JSON (no YAML), no Python** | Deliberate preference: **explicit braces `{ }` turn structural mistakes into loud syntax errors**, whereas indentation (YAML/Python) can stay silently wrong (one line indented one space too far = still valid, but a different meaning). Zod additionally catches semantic mistakes. Data therefore exclusively as **TS modules + JSON**; no `.yaml` files in the project. |
 | **No React (for now)** | CLI first. UI is only a view of state and would otherwise bind to data structures that are still changing while learning. |
@@ -138,19 +138,20 @@ type ConcreteConsequence = {
 | **Smallest feedback loop first** | A1 ends with a green test before any domain logic begins. |
 | **Data model before behavior** | Ranks/tracks/schemas first, then functions on top of them. |
 | **Pure before impure** | Pure rules and context selection first, then store, then AI. |
+| **Guided tutorials before graded tasks** | T1 (Vitest) and T2 (Zod) teach the tools on trivial numbers before A1–A10 apply them to Ironsworn rules. |
 | **Deterministic before stochastic** | Dice and tables with explicit inputs first, the model last. |
 | **Contract before implementation** | Zod schema for consequence/deltas before the first model call. |
 | **Architecture before infrastructure** | `ContextBuilder` (A8) **before** store (A9): selection is a pure function, independent of where state comes from. |
 
 **Technical vs. didactic order**
 
-- *Technically hard:* A2 → A3 → A5 → A10, A2/A7 → A10. Without a predecessor, a symbol is missing.
-- *Didactically chosen:* A1 before everything, A8 before A9, A10 last. Technically A9 could come before A8 – but then context selection would disappear into file-reading code and could not be tested in isolation.
+- *Technically hard:* T1 → A1, T1 → T2 → A2, A2 → A3 → A5 → A10, A2/A7 → A10. Without a predecessor, a symbol or skill is missing.
+- *Didactically chosen:* T1/T2 before A1/A2, A8 before A9, A10 last. Technically A9 could come before A8 – but then context selection would disappear into file-reading code and could not be tested in isolation.
 
 ```text
-A1 ──► A2 ──► A3 ──► A4
-              │
-              └────► A5 ──► A6 ──► A7 ──► A8 ──► A9 ──► A10
+T1 ──► A1 ──► A2 ──► A3 ──► A4
+ │            ▲       │
+ └──► T2 ─────┘       └────► A5 ──► A6 ──► A7 ──► A8 ──► A9 ──► A10
 ```
 
 **Four questions for every new task**
@@ -170,6 +171,8 @@ A1 ──► A2 ──► A3 ──► A4
 | Golden | `ContextBuilder`: prompt contains **only** focused full cards, rest stubs only, history ≤ 6 | Fixture state + string/length checks |
 | Validation | Zod rejects unknown IDs, invalid deltas, secrets in the prompt | Schema tests |
 | Integration | Store → Context → Concretization → Deltas → Persistence | Mock adapter, then real model |
+
+T1 and T2 use standalone practice files (`tests/tutorial-vitest.test.ts`, `tests/tutorial-zod.test.ts`) so learning the tools stays separate from Ironsworn rules; they can be kept as a reference or deleted later.
 
 **Determinism by design from A1:** `Math.random()` is called only inside `d6()`, `d10()`, and `d100()`. Every testable function takes explicit numbers (`roll`, `challengeDice`) or a plain `rolls: number[]` list, so tests never need a fake RNG and are always reproducible.
 
@@ -197,6 +200,7 @@ Each task is graded **0–10 points**. **8 points or more = passed**, otherwise 
 
 **Didactic progression of tests:**
 
+- **T1–T2:** guided tutorials (short teach-section + worked example + practice exercise), graded with the same 0–10 rubric.
 - **A1–A6:** concrete test cases given as a list → you write the `test`/`expect` lines yourself.
 - **A7–A10:** spec + acceptance criteria only → you design the cases, tests, and implementation yourself.
 
@@ -206,7 +210,7 @@ Each task is graded **0–10 points**. **8 points or more = passed**, otherwise 
 
 | Milestone | Tasks | Done when |
 |---|---|---|
-| **M0 – Foundation** | A1–A4 | Pure dice conversion, tracks, action/progress roll, all self-written tests green |
+| **M0 – Foundation** | T1, T2, A1–A4 | Vitest + Zod tutorials passed, pure dice conversion, tracks, action/progress roll, all self-written tests green |
 | **M1 – State & Rules** | A5–A6 | Momentum complete, *Pay the Price* incl. recursion, all tests green |
 | **M2 – Relationships & Context** | A7–A8 | Directed edges with history, ContextBuilder with focus tiers and prompt-budget test |
 | **M3 – Persistence** | A9 | Atomic writes, JSONL log, ring buffer, restart test |

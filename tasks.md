@@ -1,26 +1,143 @@
 # Ironsworn Virtual GM – Task Catalog
 
 **Companion to [`plan.md`](./plan.md).** Each task is an exam exercise: **0–10 points**, **pass at 8**. Rubric and flow are in `plan.md` §8.  
-**Tests:** Every task gives a concrete list of test cases; **you write all `test`/`expect` lines yourself** (Red → Green). From **A7** onward, you also design the cases and acceptance checks yourself.
+**Tests:** Start with the two guided tutorials **T1** (Vitest) and **T2** (Zod). From there, every task gives a concrete list of test cases; **you write all `test`/`expect` lines yourself** (Red → Green). From **A7** onward, you also design the cases and acceptance checks yourself.
 
 **Status legend:** `open` · `in progress` · `passed (points)` · `retake`
 
 ---
 
-## A1 – Project Scaffold and Pure Dice Conversion
+## T1 – Tutorial: Your First Vitest Test
 
 | | |
 |---|---|
 | **Status** | open |
 | **Prerequisite** | – |
-| **Duration** | ~30 min |
-| **Goal** | Get the tooling running and establish the simplest testing principle: `Math.random()` is isolated in thin wrappers, while all testable logic takes plain numbers. |
-| **Exam focus** | Determinism, module structure, tooling |
+| **Duration** | ~35 min |
+| **Goal** | Learn the tooling and the anatomy of a test by writing practice tests with plain numbers. |
+| **Exam focus** | Tooling, `test`/`expect`, reading failure output |
+
+### Mini-tutorial (read first)
+
+A test is a small function that checks one expectation:
+
+```ts
+import { expect, test } from "vitest";
+
+test("1 + 1 is 2", () => {
+  expect(1 + 1).toBe(2);   // actual → expected
+});
+```
+
+- `import { expect, test } from "vitest"` brings in Vitest's two building blocks.
+- `test("name", () => { ... })` is one check with a readable name – when it fails, the name tells you what broke.
+- `expect(actual).toBe(expected)` checks strict equality (`===`). Use `.toBeGreaterThanOrEqual(n)` / `.toBeLessThanOrEqual(n)` for ranges, and `expect(() => fn(bad)).toThrow()` when a function should reject something.
+- A plain `for` loop inside a test repeats a check many times (e.g. sampling random values). No helper or special syntax needed.
+- **Red → Green:** write the test first, run `npm test` and watch it fail, then make it pass. A failing test is information, not a mistake.
+
+**Setup you do in this task:** create `package.json` (`"type": "module"`, `"license": "MIT"`, scripts `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`) and `tsconfig.json` (`target: ES2022`, `module: ESNext`, `moduleResolution: Bundler`, `strict: true`, `noEmit: true`, `include: ["src", "tests"]`), then run `npm install -D typescript vitest zod @types/node`.
 
 ### Task
 
-1. Create `package.json` (`"type": "module"`, scripts `test`, `typecheck`) and `tsconfig.json`. Install with `npm` (`npm install -D typescript vitest zod @types/node`).
-2. Create `src/domain/rng.ts` with this API:
+1. Do the setup above.
+2. Create `tests/tutorial-vitest.test.ts` with practice tests using **only plain numbers** (no `src/` code yet):
+   - `test("1 + 1 is 2", ...)` → `expect(1 + 1).toBe(2)`
+   - `test("0.4 * 10 is 4", ...)` → `expect(0.4 * 10).toBe(4)`
+   - a range check with a `for` loop (5 iterations): each value `>= 0` and `<= 4`
+   - an **intentional failure**: `expect(1).toBe(2)` → run `npm test`, read the expected/received output, then fix it to `expect(1).toBe(1)`
+   - `expect(() => { throw new Error("nope"); }).toThrow("nope")`
+
+### Acceptance Criteria
+
+- `npm test` runs your practice file with all tests green.
+- `npm run typecheck` passes.
+- You can point to the line in Vitest's output showing *expected* vs. *received* from the intentional failure.
+
+> **Why now?** Every later task asks you to write tests yourself. Learning the three-line `test`/`expect` shape once, on trivial numbers, keeps A1 focused on dice logic instead of debugging test syntax.
+
+**Keep or delete:** `tests/tutorial-vitest.test.ts` is practice material – keep it as a reference or delete it later. Nothing else imports it.
+
+---
+
+## T2 – Tutorial: Your First Zod Schema
+
+| | |
+|---|---|
+| **Status** | open |
+| **Prerequisite** | T1 passed |
+| **Duration** | ~35 min |
+| **Goal** | Learn how Zod validates untrusted data and gives you TypeScript types for free. |
+| **Exam focus** | Schemas, `.parse` vs `.safeParse`, `z.infer` |
+
+### Mini-tutorial (read first)
+
+Zod is a **runtime validator**: you describe the shape of data as a schema, then hand it untrusted input (a JSON file, an LLM response). If the input matches, you get a typed value back; if not, Zod throws or returns a detailed error.
+
+```ts
+import { z } from "zod";
+
+const DieSchema = z.number().int().min(1).max(6);
+type Die = z.infer<typeof DieSchema>;   // TypeScript type derived from the schema
+
+DieSchema.parse(3);        // ok → 3
+DieSchema.parse(7);        // throws ZodError: too big
+DieSchema.safeParse(7);    // { success: false, error: ... } – never throws
+```
+
+Building blocks you'll use throughout the project:
+
+| Zod call | Meaning |
+|---|---|
+| `z.number().int().min(1).max(6)` | an integer in 1..6 |
+| `z.enum(["a", "b"])` | one of these exact strings |
+| `z.object({ rank: ..., ticks: ... })` | an object with these fields |
+| `.array()` | a list of items matching the schema |
+| `.nullable()` | allows `null` as well |
+| `.parse(value)` | validate or **throw** |
+| `.safeParse(value)` | validate and return `{ success, data }` or `{ success: false, error }` |
+| `z.infer<typeof Schema>` | derive the TypeScript type from the schema |
+
+Why this matters here: `plan.md` §2 makes Zod the **only boundary for untrusted input**. A value from a file or a model response is just `unknown` until `.parse()` proves it is valid.
+
+### Task
+
+Create `tests/tutorial-zod.test.ts` and practice (import `z` from `"zod"`):
+
+1. `const DieSchema = z.number().int().min(1).max(6);`
+   - `expect(DieSchema.parse(3)).toBe(3)`
+   - `expect(() => DieSchema.parse(7)).toThrow()`
+   - `expect(() => DieSchema.parse(2.5)).toThrow()`
+   - `expect(DieSchema.safeParse(7).success).toBe(false)`
+   - `expect(DieSchema.safeParse(4).success).toBe(true)`
+2. `const RankSchema = z.enum(["troublesome", "dangerous", "formidable", "extreme", "epic"]);`
+   - accepts `"troublesome"`, rejects `"lethal"`
+3. `const TrackSchema = z.object({ rank: RankSchema.nullable(), ticks: z.number().int().min(0).max(40) });`
+   - accepts `{ rank: "dangerous", ticks: 12 }` and `{ rank: null, ticks: 0 }`
+   - rejects `{ rank: "dangerous", ticks: 41 }` and `{ rank: "dangerous" }` (missing field)
+4. Add `type Track = z.infer<typeof TrackSchema>;` and `const t: Track = TrackSchema.parse({ rank: null, ticks: 4 });` so `npm run typecheck` proves the derived type works.
+
+### Acceptance Criteria
+
+- `npm test` and `npm run typecheck` pass.
+- You used `.parse()`, `.safeParse()`, `z.enum()`, `z.object()`, and `z.infer` at least once each.
+
+> **Why now?** A2 is the first task that asks for a Zod schema (`ChallengeRankSchema`), and A7/A10 rely on Zod heavily. Practising on a three-line schema first separates *how Zod works* from *what the Ironsworn rule says*.
+
+---
+
+## A1 – Pure Dice Conversion
+
+| | |
+|---|---|
+| **Status** | open |
+| **Prerequisite** | T1 passed |
+| **Duration** | ~25 min |
+| **Goal** | Establish the simplest testing principle on real domain code: `Math.random()` is isolated in thin wrappers, while all testable logic takes plain numbers. |
+| **Exam focus** | Determinism, module structure |
+
+### Task
+
+1. Create `src/domain/rng.ts` with this API:
 
 ```ts
 // Pure conversion: a roll in [0, 1) becomes a die value.
@@ -40,7 +157,7 @@ Rules:
 - For `d100FromRolls`, each roll becomes a **digit 0..9** (`Math.floor(roll * 10)`), not a 1..10 die. `0 0` → `100`; otherwise `10 * tens + ones`.
 - `d6()`, `d10()`, `d100()` call `Math.random()` and delegate to the pure functions.
 
-3. Write `tests/rng.test.ts` yourself from the case list below.
+2. Write `tests/rng.test.ts` yourself from the case list below (your first real test file – same `test`/`expect` pattern as T1).
 
 ### Test Cases (you write the `test`/`expect` lines yourself)
 
@@ -69,9 +186,9 @@ From `../src/domain/rng`:
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A1 passed |
+| **Prerequisite** | A1 and T2 passed |
 | **Duration** | ~40 min |
-| **Goal** | The shared foundation for vows, journeys, combat, and bonds. |
+| **Goal** | The shared foundation for vows, journeys, combat, and bonds, and your first real Zod schema. |
 | **Exam focus** | Zod schemas, clamping, rulebook fidelity |
 
 ### Task
@@ -489,6 +606,8 @@ Create `src/store/campaign-store.ts`:
 
 | Task | Date | Points (0–10) | Status | Grader notes |
 |---|---|---|---|---|
+| T1 | | | open | |
+| T2 | | | open | |
 | A1 | | | open | |
 | A2 | | | open | |
 | A3 | | | open | |

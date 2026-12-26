@@ -1,102 +1,66 @@
 # Ironsworn Virtual GM – Task Catalog
 
 **Companion to [`plan.md`](./plan.md).** Each task is an exam exercise: **0–10 points**, **pass at 8**. Rubric and flow are in `plan.md` §8.  
-**Tests:** For **A1–A4**, complete Vitest files are provided (Red → Green). For **A5–A6**, concrete test cases are given as a list. From **A7** onward, you write the spec and tests yourself.
+**Tests:** Every task gives a concrete list of test cases; **you write all `test`/`expect` lines yourself** (Red → Green). From **A7** onward, you also design the cases and acceptance checks yourself.
 
 **Status legend:** `open` · `in progress` · `passed (points)` · `retake`
 
 ---
 
-## A1 – Project Scaffold and Injected RNG
+## A1 – Project Scaffold and Pure Dice Conversion
 
 | | |
 |---|---|
 | **Status** | open |
 | **Prerequisite** | – |
 | **Duration** | ~30 min |
-| **Goal** | Get the tooling running and establish the most important testing principle: randomness is **injected**, not generated internally. |
+| **Goal** | Get the tooling running and establish the simplest testing principle: `Math.random()` is isolated in thin wrappers, while all testable logic takes plain numbers. |
 | **Exam focus** | Determinism, module structure, tooling |
 
 ### Task
 
 1. Create `package.json` (`"type": "module"`, scripts `test`, `typecheck`) and `tsconfig.json`. Install with `npm` (`npm install -D typescript vitest zod @types/node`).
-2. Create `src/domain/rng.ts` with exactly this API:
+2. Create `src/domain/rng.ts` with this API:
 
 ```ts
-export type Rng = () => number;                 // returns a value in [0, 1)
-export const defaultRng: Rng = () => Math.random();
-export function die(sides: number, rng?: Rng): number;   // 1..sides
-export function d6(rng?: Rng): number;
-export function d10(rng?: Rng): number;
-export function d100(rng?: Rng): number;                // two d10: 1st = tens, 2nd = ones; 0 0 => 100
+// Pure conversion: a roll in [0, 1) becomes a die value.
+export function dieFromRoll(sides: number, roll: number): number;          // 1..sides
+export function d6FromRoll(roll: number): number;
+export function d10FromRoll(roll: number): number;
+export function d100FromRolls(tensRoll: number, onesRoll: number): number; // digits 0..9; 0 0 => 100
+
+// Thin random wrappers – the only place Math.random() is called.
+export function d6(): number;
+export function d10(): number;
+export function d100(): number;
 ```
 
-3. Create `tests/rng.test.ts` with the **provided test** and make it pass.
+Rules:
+- `dieFromRoll(sides, roll) = Math.floor(roll * sides) + 1`; `d6FromRoll` and `d10FromRoll` use it with `6` and `10`.
+- For `d100FromRolls`, each roll becomes a **digit 0..9** (`Math.floor(roll * 10)`), not a 1..10 die. `0 0` → `100`; otherwise `10 * tens + ones`.
+- `d6()`, `d10()`, `d100()` call `Math.random()` and delegate to the pure functions.
 
-### Provided Test (`tests/rng.test.ts`)
+3. Write `tests/rng.test.ts` yourself from the case list below.
 
-```ts
-import { describe, expect, it } from "vitest";
-import { d6, d10, d100, die, type Rng } from "../src/domain/rng";
+### Test Cases (you write the `test`/`expect` lines yourself)
 
-function sequenceRng(...values: number[]): Rng {
-  let i = 0;
-  return () => {
-    if (i >= values.length) throw new Error("rng exhausted");
-    return values[i++];
-  };
-}
+From `../src/domain/rng`:
 
-describe("die / d6 / d10", () => {
-  it("returns the smallest value at 0.0", () => {
-    expect(d6(sequenceRng(0))).toBe(1);
-    expect(d10(sequenceRng(0))).toBe(1);
-  });
-
-  it("returns the largest value at 0.999", () => {
-    expect(d6(sequenceRng(0.999))).toBe(6);
-    expect(d10(sequenceRng(0.999))).toBe(10);
-  });
-
-  it("accepts any number of sides", () => {
-    expect(die(20, sequenceRng(0.5))).toBe(11);
-  });
-
-  it("is deterministic with an injected RNG", () => {
-    expect(d6(sequenceRng(0.2))).toBe(d6(sequenceRng(0.2)));
-  });
-});
-
-describe("d100 (two d10: tens, ones)", () => {
-  it("reads 0 0 as 100", () => {
-    expect(d100(sequenceRng(0, 0))).toBe(100);
-  });
-
-  it("reads 4 2 as 42", () => {
-    expect(d100(sequenceRng(0.4, 0.2))).toBe(42);
-  });
-
-  it("reads 9 9 as 99", () => {
-    expect(d100(sequenceRng(0.9, 0.9))).toBe(99);
-  });
-
-  it("always returns 1..100", () => {
-    for (let i = 0; i < 1000; i++) {
-      const value = d100();
-      expect(value).toBeGreaterThanOrEqual(1);
-      expect(value).toBeLessThanOrEqual(100);
-    }
-  });
-});
-```
+- `dieFromRoll(6, 0)` → `1`; `d6FromRoll(0)` → `1`; `d10FromRoll(0)` → `1`
+- `d6FromRoll(0.999)` → `6`; `d10FromRoll(0.999)` → `10`
+- `dieFromRoll(20, 0.5)` → `11`
+- `d100FromRolls(0, 0)` → `100`
+- `d100FromRolls(0.4, 0.2)` → `42`
+- `d100FromRolls(0.9, 0.9)` → `99`
+- `d6()` returns 1..6, `d10()` returns 1..10, `d100()` returns 1..100 (sample 1000 calls each)
 
 ### Acceptance Criteria
 
 - `npm test` and `npm run typecheck` pass without errors.
-- No `Math.random()` in `die()` – only in `defaultRng`.
-- `d100` consumes **exactly two** `rng()` calls.
+- `Math.random()` appears **only** in `d6()`, `d10()`, `d100()` – never in the `...FromRoll` functions.
+- `d100()` draws **exactly two** random values.
 
-> **Why now?** A1 is the smallest feedback loop: afterwards, tooling errors are separated from domain errors. And injecting the RNG from day one makes *all* later dice tests reproducible.
+> **Why now?** A1 is the smallest feedback loop: afterwards, tooling errors are separated from domain errors. Keeping `Math.random()` in thin wrappers makes *all* later tests plain number-in / number-out checks with no fakes or hidden state.
 
 ---
 
@@ -131,71 +95,15 @@ Create `src/domain/ranks.ts`:
 
 - Clamp at `MAX_TICKS`, never exceed it.
 
-### Provided Test (`tests/ranks.test.ts`)
+### Test Cases (you write the `test`/`expect` lines yourself)
 
-```ts
-import { describe, expect, it } from "vitest";
-import {
-  ChallengeRankSchema,
-  MAX_TICKS,
-  filledBoxes,
-  markProgress,
-  type ProgressTrack,
-} from "../src/domain/ranks";
+From `../src/domain/ranks`:
 
-const empty = (rank: ProgressTrack["rank"]): ProgressTrack => ({ rank, ticks: 0 });
-
-describe("ChallengeRankSchema", () => {
-  it("accepts all five ranks", () => {
-    for (const rank of ["troublesome", "dangerous", "formidable", "extreme", "epic"]) {
-      expect(ChallengeRankSchema.parse(rank)).toBe(rank);
-    }
-  });
-
-  it("rejects unknown ranks", () => {
-    expect(() => ChallengeRankSchema.parse("lethal")).toThrow();
-  });
-});
-
-describe("markProgress", () => {
-  it("marks 3 boxes for troublesome", () => {
-    expect(markProgress(empty("troublesome")).ticks).toBe(12);
-  });
-  it("marks 2 boxes for dangerous", () => {
-    expect(markProgress(empty("dangerous")).ticks).toBe(8);
-  });
-  it("marks 1 box for formidable", () => {
-    expect(markProgress(empty("formidable")).ticks).toBe(4);
-  });
-  it("marks 2 ticks for extreme", () => {
-    expect(markProgress(empty("extreme")).ticks).toBe(2);
-  });
-  it("marks 1 tick for epic", () => {
-    expect(markProgress(empty("epic")).ticks).toBe(1);
-  });
-  it("marks always 1 tick for bonds (rank null)", () => {
-    expect(markProgress(empty(null)).ticks).toBe(1);
-  });
-  it("clamps at MAX_TICKS", () => {
-    const full: ProgressTrack = { rank: "troublesome", ticks: 37 };
-    expect(markProgress(full).ticks).toBe(MAX_TICKS);
-  });
-  it("does not mutate the input track", () => {
-    const original = empty("dangerous");
-    const next = markProgress(original);
-    expect(original.ticks).toBe(0);
-    expect(next).not.toBe(original);
-  });
-});
-
-describe("filledBoxes", () => {
-  it("counts only fully filled boxes", () => {
-    expect(filledBoxes({ rank: "dangerous", ticks: 15 })).toBe(3);
-    expect(filledBoxes({ rank: "dangerous", ticks: 3 })).toBe(0);
-    expect(filledBoxes({ rank: null, ticks: 40 })).toBe(10);
-  });
-});
-```
+- `ChallengeRankSchema.parse(...)` accepts all five ranks; rejects `"lethal"`
+- `markProgress({ rank, ticks: 0 })`: troublesome → `12`, dangerous → `8`, formidable → `4`, extreme → `2`, epic → `1`, `null` → `1`
+- `markProgress({ rank: "troublesome", ticks: 37 })` → `MAX_TICKS` (`40`), i.e. clamped
+- `markProgress(original)` does not mutate `original` and returns a different object
+- `filledBoxes({ rank: "dangerous", ticks: 15 })` → `3`; `ticks: 3` → `0`; `{ rank: null, ticks: 40 }` → `10`
 
 ### Acceptance Criteria
 
@@ -250,66 +158,18 @@ Rules:
 - `match` = both challenge dice equal (independent of outcome).
 - **Important for A4:** `compareToChallenge` must be extracted so the Progress Roll can reuse it.
 
-### Provided Test (`tests/roll.test.ts`)
+### Test Cases (you write the `test`/`expect` lines yourself)
 
-```ts
-import { describe, expect, it } from "vitest";
-import { actionRoll, compareToChallenge, isMatch } from "../src/domain/roll";
+From `../src/domain/roll`:
 
-describe("compareToChallenge", () => {
-  it("strong hit when higher than both", () => {
-    expect(compareToChallenge(6, [4, 5])).toBe("strong_hit");
-  });
-  it("weak hit when higher than one", () => {
-    expect(compareToChallenge(6, [4, 8])).toBe("weak_hit");
-  });
-  it("miss when lower than or equal to both", () => {
-    expect(compareToChallenge(4, [4, 8])).toBe("miss");
-  });
-  it("ties go to the challenge", () => {
-    expect(compareToChallenge(5, [5, 5])).toBe("miss");
-    expect(compareToChallenge(5, [4, 5])).toBe("weak_hit");
-  });
-});
-
-describe("isMatch", () => {
-  it("detects equal dice regardless of outcome", () => {
-    expect(isMatch([7, 7])).toBe(true);
-    expect(isMatch([7, 8])).toBe(false);
-  });
-});
-
-describe("actionRoll", () => {
-  it("matches the rulebook example (3 + 2 + 1 = 6 against 4, 8)", () => {
-    const result = actionRoll({ actionDie: 3, stat: 2, adds: 1, challengeDice: [4, 8] });
-    expect(result.score).toBe(6);
-    expect(result.outcome).toBe("weak_hit");
-    expect(result.match).toBe(false);
-  });
-
-  it("clamps the action score at 10", () => {
-    const result = actionRoll({ actionDie: 6, stat: 3, adds: 5, challengeDice: [9, 10] });
-    expect(result.score).toBe(10);
-    expect(result.outcome).toBe("weak_hit"); // 10 > 9, but not > 10
-  });
-
-  it("treats adds as optional", () => {
-    expect(actionRoll({ actionDie: 3, stat: 2, challengeDice: [4, 8] }).score).toBe(5);
-  });
-
-  it("returns strong_hit and match for 9 against 7, 7", () => {
-    const result = actionRoll({ actionDie: 4, stat: 5, challengeDice: [7, 7] });
-    expect(result.outcome).toBe("strong_hit");
-    expect(result.match).toBe(true);
-  });
-
-  it("returns miss and match for 5 against 5, 5", () => {
-    const result = actionRoll({ actionDie: 3, stat: 2, challengeDice: [5, 5] });
-    expect(result.outcome).toBe("miss");
-    expect(result.match).toBe(true);
-  });
-});
-```
+- `compareToChallenge(6, [4, 5])` → `"strong_hit"`; `(6, [4, 8])` → `"weak_hit"`; `(4, [4, 8])` → `"miss"`
+- Ties go to the challenge: `(5, [5, 5])` → `"miss"`; `(5, [4, 5])` → `"weak_hit"`
+- `isMatch([7, 7])` → `true`; `isMatch([7, 8])` → `false`
+- `actionRoll({ actionDie: 3, stat: 2, adds: 1, challengeDice: [4, 8] })` (rulebook example) → `score: 6`, `"weak_hit"`, `match: false`
+- `actionRoll({ actionDie: 6, stat: 3, adds: 5, challengeDice: [9, 10] })` → `score: 10` (clamped), `"weak_hit"`
+- `actionRoll({ actionDie: 3, stat: 2, challengeDice: [4, 8] })` → `score: 5` (`adds` optional)
+- `actionRoll({ actionDie: 4, stat: 5, challengeDice: [7, 7] })` → `"strong_hit"`, `match: true`
+- `actionRoll({ actionDie: 3, stat: 2, challengeDice: [5, 5] })` → `"miss"`, `match: true`
 
 ### Acceptance Criteria
 
@@ -345,43 +205,15 @@ export function progressRoll(input: {
 - **No** `actionDie`, **no** `stat`, **no** `momentum` parameter: momentum is completely ignored on Progress Rolls (neither burn nor negative penalty).
 - `score` in the result is the `progressScore`.
 
-### Provided Test (`tests/progress.test.ts`)
+### Test Cases (you write the `test`/`expect` lines yourself)
 
-```ts
-import { describe, expect, it } from "vitest";
-import { filledBoxes } from "../src/domain/ranks";
-import { progressRoll } from "../src/domain/roll";
+From `../src/domain/roll` (and `filledBoxes` from `../src/domain/ranks`):
 
-describe("progressRoll", () => {
-  it("matches the rulebook example: 6 against 4, 6 => weak_hit", () => {
-    expect(progressRoll({ progressScore: 6, challengeDice: [4, 6] }).outcome).toBe("weak_hit");
-  });
-
-  it("strong hit for 7 against 4, 6", () => {
-    expect(progressRoll({ progressScore: 7, challengeDice: [4, 6] }).outcome).toBe("strong_hit");
-  });
-
-  it("miss for 3 against 4, 6", () => {
-    expect(progressRoll({ progressScore: 3, challengeDice: [4, 6] }).outcome).toBe("miss");
-  });
-
-  it("detects a match on progress rolls too", () => {
-    const result = progressRoll({ progressScore: 6, challengeDice: [5, 5] });
-    expect(result.outcome).toBe("strong_hit");
-    expect(result.match).toBe(true);
-  });
-
-  it("works with filledBoxes: 6 full boxes => score 6", () => {
-    const score = filledBoxes({ rank: "dangerous", ticks: 26 });
-    expect(score).toBe(6);
-    expect(progressRoll({ progressScore: score, challengeDice: [4, 6] }).score).toBe(6);
-  });
-
-  it("has no momentum parameter (checked implicitly by the type)", () => {
-    expect(progressRoll.length).toBe(1);
-  });
-});
-```
+- `progressRoll({ progressScore: 6, challengeDice: [4, 6] })` → `"weak_hit"` (rulebook example)
+- `{ progressScore: 7, challengeDice: [4, 6] }` → `"strong_hit"`; `{ progressScore: 3, challengeDice: [4, 6] }` → `"miss"`
+- `{ progressScore: 6, challengeDice: [5, 5] }` → `"strong_hit"`, `match: true`
+- `filledBoxes({ rank: "dangerous", ticks: 26 })` → `6`, and passing it as `progressScore` gives `score: 6`
+- `progressRoll.length === 1` (no momentum parameter – checked implicitly)
 
 ### Acceptance Criteria
 
@@ -423,7 +255,7 @@ Rules:
 - **Negative momentum:** when `current < 0` and `current === actionDie`, the action die is cancelled.
 - Minimum −6, maximum `max`. Further loss at −6 → `setback: true` (do not hide it behind clamping).
 
-### Provided Test Cases (you write the `expect` lines yourself)
+### Test Cases (you write the `test`/`expect` lines yourself)
 
 - `createMomentum(0)` → `{ current: 2, max: 10, reset: 2 }`
 - `createMomentum(1)` → `reset: 1, max: 9`; `createMomentum(3)` → `reset: 0, max: 7`
@@ -451,38 +283,38 @@ Rules:
 | **Prerequisite** | A5 passed |
 | **Duration** | ~60 min |
 | **Goal** | The 16 results + recursion – the first step toward *concrete* consequences, still entirely without AI. |
-| **Exam focus** | Tables as data, recursion, injected RNG |
+| **Exam focus** | Tables as data, recursion, explicit inputs |
 
 ### Task
 
 Create `src/domain/pay-the-price.ts` with the complete table from `docs/ironsworn-rulebook.md` p. 105 (ranges 1–2, 3–5, 6–9, 10–16, 17–23, 24–32, 33–41, 42–50, 51–59, 60–68, 69–77, 78–85, 86–90, 91–94, 95–98, 99–00).
 
 ```ts
-export function payThePrice(rng: Rng, roll?: number): {
+export function payThePrice(rolls: number[]): {
   tag: string;          // e.g. "The current situation worsens"
-  rolls: number[];      // every d100 rolled, for traceability
+  rolls: number[];      // all d100 results consumed, for traceability
 };
 ```
 
-- `roll` is optional (for tests); without `roll`, use `d100(rng)`.
-- **1–2:** roll again and worsen the result; on a repeated 1–2, a "dreadful, quest-changing" event (its own tag, no third recursion).
-- **99–00:** roll **twice** more, both results occur; if they are identical, worsen the result.
+- `rolls` is a **plain list of d100 results (1..100)** – no RNG function, no hidden state. The first value selects the first tag; additional values are consumed by recursion. In production you generate them with `d100()`; in tests you simply write `[1, 42]`.
+- **1–2:** consume the next value and worsen the result; on a repeated 1–2, a "dreadful, quest-changing" event (its own tag, no third recursion).
+- **99–100 (written 99–00 in the book):** consume **two** more values; both results occur; if they are identical, worsen the result.
 - Output stays deliberately **abstract** (the tag), never already concretized – concretization is A10.
 
-### Provided Test Cases (short form)
+### Test Cases (you write the `test`/`expect` lines yourself)
 
-- Every range 1–100 maps to exactly **one** tag (no gaps, no overlaps).
-- `roll = 33` → `"The current situation worsens"` (your favorite example).
-- `roll = 1` followed by `roll = 42` → tag from 42, worsened, `rolls = [1, 42]`.
-- `roll = 1` followed by `roll = 1` → dreadful tag, **no** third recursion.
-- `roll = 99` followed by `40, 60` → both tags, `rolls = [99, 40, 60]`.
-- `roll = 99` followed by `42, 42` → 42 **worsened**, not doubled.
-- Determinism: same `sequenceRng` → same result.
+- Every value 1–100 maps to exactly **one** tag (no gaps, no overlaps).
+- `payThePrice([33])` → `"The current situation worsens"` (your favorite example).
+- `payThePrice([1, 42])` → tag from 42, worsened; `rolls = [1, 42]`.
+- `payThePrice([1, 1])` → dreadful tag, **no** third recursion.
+- `payThePrice([99, 40, 60])` → both tags; `rolls = [99, 40, 60]`.
+- `payThePrice([99, 42, 42])` → 42 **worsened**, not doubled.
+- Same input list → same result.
 
 ### Acceptance Criteria
 
 - All 100 values map unambiguously to one tag.
-- Recursion always terminates (no stack overflow on repeated 1–2).
+- Recursion always terminates (no stack overflow on repeated 1–2, and no crash if the list runs out).
 
 > **Why now?** First contact with the *concretization gap*, but still fully deterministic. A6 also defines the `oracleTag` format that A10 needs. Without A3/A5, you wouldn't know what a "price" changes in the first place.
 

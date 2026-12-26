@@ -68,8 +68,8 @@ Pure before impure, data before behavior, determinism before AI. The rules are t
 ## 4. Data Model (sketch, made concrete in A2/A5/A7)
 
 ```ts
-// rules: pure
-type Rng = () => number;                       // always inject → deterministic tests
+// rules: pure (no hidden state; randomness only enters via thin wrappers)
+type Roll = number;                            // value in [0, 1) from Math.random()
 type ChallengeRank = "troublesome" | "dangerous" | "formidable" | "extreme" | "epic";
 type Outcome = "strong_hit" | "weak_hit" | "miss";
 
@@ -120,7 +120,7 @@ type ConcreteConsequence = {
 
 ## 5. Invariants (the actual grading criteria)
 
-1. `rules/` and `context/` are **IO-free and deterministic**; randomness always enters as `rng: () => number`.
+1. `rules/` and `context/` are **IO-free and deterministic**; `Math.random()` appears only in thin wrappers (`d6()`, `d10()`, `d100()`), and all testable logic takes plain numbers or a `rolls: number[]` list – no hidden state or fake RNG functions.
 2. **NPCs have no moves** and do not roll; the language model never rolls and never invents outcomes.
 3. Relationships are **directed edges with `history[]`**, never prose. Stale labels are replaced, not carried forward.
 4. `secrets` and GM-only knowledge **never reach the prompt unfiltered**.
@@ -138,7 +138,7 @@ type ConcreteConsequence = {
 | **Smallest feedback loop first** | A1 ends with a green test before any domain logic begins. |
 | **Data model before behavior** | Ranks/tracks/schemas first, then functions on top of them. |
 | **Pure before impure** | Pure rules and context selection first, then store, then AI. |
-| **Deterministic before stochastic** | Dice and tables with injected RNG first, the model last. |
+| **Deterministic before stochastic** | Dice and tables with explicit inputs first, the model last. |
 | **Contract before implementation** | Zod schema for consequence/deltas before the first model call. |
 | **Architecture before infrastructure** | `ContextBuilder` (A8) **before** store (A9): selection is a pure function, independent of where state comes from. |
 
@@ -166,12 +166,12 @@ A1 ──► A2 ──► A3 ──► A4
 
 | Level | What is checked | Means |
 |---|---|---|
-| Unit | Rules, ranks, dice boundaries, momentum, Pay-the-Price recursion | Vitest + `sequenceRng(...)` (deterministic, never `Math.random` in tests) |
+| Unit | Rules, ranks, dice boundaries, momentum, Pay-the-Price recursion | Vitest + explicit inputs (`roll`, `rolls: number[]`, `challengeDice`), never `Math.random` in tests |
 | Golden | `ContextBuilder`: prompt contains **only** focused full cards, rest stubs only, history ≤ 6 | Fixture state + string/length checks |
 | Validation | Zod rejects unknown IDs, invalid deltas, secrets in the prompt | Schema tests |
 | Integration | Store → Context → Concretization → Deltas → Persistence | Mock adapter, then real model |
 
-**RNG injection is mandatory from A1:** `actionRoll({ ..., rng })` instead of `Math.random()` inside. That is why all later tests are reproducible.
+**Determinism by design from A1:** `Math.random()` is called only inside `d6()`, `d10()`, and `d100()`. Every testable function takes explicit numbers (`roll`, `challengeDice`) or a plain `rolls: number[]` list, so tests never need a fake RNG and are always reproducible.
 
 ---
 
@@ -189,7 +189,7 @@ Each task is graded **0–10 points**. **8 points or more = passed**, otherwise 
 
 **Flow per task**
 
-1. Grader gives the spec + optional provided tests (no implementation).
+1. Grader gives the spec + a list of concrete test cases (no implementation, no test code).
 2. You write the implementation and (from A7 onward) your own tests.
 3. Grader reads your work, assigns points per rubric, names concrete weaknesses.
 4. Below 8 points: fix + optional follow-up question → re-grade.
@@ -197,9 +197,8 @@ Each task is graded **0–10 points**. **8 points or more = passed**, otherwise 
 
 **Didactic progression of tests:**
 
-- **A1–A4:** complete, runnable Vitest files provided → Red → Green.
-- **A5–A6:** concrete test cases given as a list → you write the `expect` lines yourself.
-- **A7–A10:** spec + acceptance criteria only → you design tests and implementation yourself.
+- **A1–A6:** concrete test cases given as a list → you write the `test`/`expect` lines yourself.
+- **A7–A10:** spec + acceptance criteria only → you design the cases, tests, and implementation yourself.
 
 ---
 
@@ -207,7 +206,7 @@ Each task is graded **0–10 points**. **8 points or more = passed**, otherwise 
 
 | Milestone | Tasks | Done when |
 |---|---|---|
-| **M0 – Foundation** | A1–A4 | Deterministic dice, tracks, action/progress roll, all provided tests green |
+| **M0 – Foundation** | A1–A4 | Pure dice conversion, tracks, action/progress roll, all self-written tests green |
 | **M1 – State & Rules** | A5–A6 | Momentum complete, *Pay the Price* incl. recursion, all tests green |
 | **M2 – Relationships & Context** | A7–A8 | Directed edges with history, ContextBuilder with focus tiers and prompt-budget test |
 | **M3 – Persistence** | A9 | Atomic writes, JSONL log, ring buffer, restart test |

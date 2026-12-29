@@ -29,6 +29,7 @@ import {
   findPullRequestsByBranch,
   getPullRequest,
   isCheckRunGreen,
+  isMainPushCiGreen,
   githubRequest,
 } from "./lib/github.mjs";
 import { resolveRepoSlug, getRepoRoot } from "./lib/repo.mjs";
@@ -90,7 +91,7 @@ export async function runCloseTaskIssue(taskIdInput, issueNumberInput) {
     repo,
     ownerLogin,
     taskId,
-    deps: { findPullRequestsByBranch, getPullRequest, isCheckRunGreen },
+    deps: { findPullRequestsByBranch, getPullRequest, isCheckRunGreen, isMainPushCiGreen },
   });
 
   const gate = evaluateTaskCloseGate({

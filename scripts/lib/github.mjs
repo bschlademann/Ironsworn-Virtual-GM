@@ -169,3 +169,26 @@ export async function isCheckRunGreen(repo, ref, checkName = "ci") {
   const latest = runs.reduce((max, run) => (run.id > max.id ? run : max), runs[0]);
   return latest.status === "completed" && latest.conclusion === "success";
 }
+
+/**
+ * Checks whether the latest PUSH-triggered run of the CI workflow on `main`
+ * completed successfully.
+ *
+ * Why filter by `event=push` instead of looking at check runs on `main`?
+ * `issues.closed` guard runs also execute on `main` under the same check name
+ * `ci`, but they only run the close guard (no typecheck or tests). An in-progress
+ * guard run must not make `main` look red, and a completed guard run must not
+ * make broken code on `main` look green.
+ */
+export async function isMainPushCiGreen(repo, workflowFileName = "ci.yml") {
+  const data = await githubRequest(
+    `/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFileName)}/runs?branch=main&event=push&per_page=10`
+  );
+  const runs = (data.workflow_runs ?? [])
+    .filter((run) => run.event === "push" && run.head_branch === "main")
+    .sort((a, b) => b.id - a.id);
+
+  if (runs.length === 0) return false;
+  const latest = runs[0];
+  return latest.status === "completed" && latest.conclusion === "success";
+}

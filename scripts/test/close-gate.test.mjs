@@ -82,6 +82,9 @@ test("resolveTaskCiStatus uses PR head check run for T2+ and main check run fall
       assert.equal(checkName, "ci");
       return greenOn.has(ref);
     },
+    async isMainPushCiGreen() {
+      return greenOn.has("main");
+    },
   };
   function branchNameFromNum(n) {
     return n === 7 ? "task/t2" : "task/t1";
@@ -111,4 +114,54 @@ test("resolveTaskCiStatus uses PR head check run for T2+ and main check run fall
   const t1 = await resolveTaskCiStatus({ repo: "o/r", ownerLogin: "o", taskId: "T1", deps: t1Deps });
   assert.equal(t1.prHeadGreen, false);
   assert.equal(t1.ciPassing, true);
+});
+
+test("isMainPushCiGreen only considers push runs on main, ignoring in-progress issues guard runs", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalToken = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = "test-token-not-real";
+  let requestedUrl = "";
+  globalThis.fetch = async (url) => {
+    requestedUrl = String(url);
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          workflow_runs: [
+            { id: 300, event: "issues", head_branch: "main", status: "in_progress", conclusion: null },
+            { id: 250, event: "push", head_branch: "feature-x", status: "completed", conclusion: "success" },
+            { id: 200, event: "push", head_branch: "main", status: "completed", conclusion: "success" },
+            { id: 100, event: "push", head_branch: "main", status: "completed", conclusion: "failure" },
+          ],
+        };
+      },
+    };
+  };
+  try {
+    const { isMainPushCiGreen } = await import("../lib/github.mjs");
+    const green = await isMainPushCiGreen("owner/repo");
+    assert.equal(green, true);
+    assert.ok(requestedUrl.includes("event=push"));
+    assert.ok(requestedUrl.includes("branch=main"));
+
+    // Now make the newest push run on main in_progress -> false.
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          workflow_runs: [
+            { id: 201, event: "push", head_branch: "main", status: "in_progress", conclusion: null },
+            { id: 200, event: "push", head_branch: "main", status: "completed", conclusion: "success" },
+          ],
+        };
+      },
+    });
+    assert.equal(await isMainPushCiGreen("owner/repo"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalToken === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = originalToken;
+  }
 });

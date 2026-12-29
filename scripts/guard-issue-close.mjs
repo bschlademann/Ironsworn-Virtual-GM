@@ -20,6 +20,7 @@ import {
   findPullRequestsByBranch,
   getPullRequest,
   isCheckRunGreen,
+  isMainPushCiGreen,
 } from "./lib/github.mjs";
 import { APPROVED_LABEL } from "./lib/checklist.mjs";
 import { evaluateTaskCloseGate, resolveTaskCiStatus, buildReopenCommentMarkdown, buildClosedOkMarkdown } from "./lib/close-gate.mjs";
@@ -40,7 +41,7 @@ export async function runIssueCloseGuard(repo, issueNumber) {
     repo,
     ownerLogin,
     taskId,
-    deps: { findPullRequestsByBranch, getPullRequest, isCheckRunGreen },
+    deps: { findPullRequestsByBranch, getPullRequest, isCheckRunGreen, isMainPushCiGreen },
   });
 
   const gate = evaluateTaskCloseGate({

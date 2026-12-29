@@ -58,10 +58,13 @@ export function evaluateTaskCloseGate(input) {
  * Computes CI status for closing a task from GitHub data, via injected `deps`:
  * `deps = { findPullRequestsByBranch, getPullRequest, isCheckRunGreen }`.
  *
+ * `deps = { findPullRequestsByBranch, getPullRequest, isCheckRunGreen, isMainPushCiGreen }`.
+ *
  * - For T2+: `ciPassing` is true iff a merged PR exists AND the `ci` check run on
  *   that PR's head commit is `completed` + `success`.
- * - For T1 (graded before CI existed): green `ci` on `main` (which runs T1's
- *   tests via `npm test`) also satisfies `ciPassing` once PR #1 is merged.
+ * - For T1 (graded before CI existed): green `push`-triggered CI run on `main`
+ *   (which runs T1's tests via `npm test`) also satisfies `ciPassing` once PR #1
+ *   is merged. `issues`-triggered guard runs on `main` are ignored.
  */
 export async function resolveTaskCiStatus({ repo, ownerLogin, taskId, deps }) {
   const branchName = `task/${taskId.toLowerCase()}`;
@@ -99,14 +102,14 @@ export async function resolveTaskCiStatus({ repo, ownerLogin, taskId, deps }) {
   }
 
   if (taskId === "T1") {
-    const mainGreen = await deps.isCheckRunGreen(repo, "main", "ci");
+    const mainGreen = await deps.isMainPushCiGreen(repo);
     return {
       mergedPr,
       prHeadGreen: false,
       ciPassing: mainGreen,
       ciNote: mainGreen
-        ? `T1 was merged before branch CI existed; CI check \`ci\` on \`main\` (running T1's tests) is green`
-        : `T1 has no green \`ci\` check on PR head or \`main\` yet`,
+        ? `T1 was merged before branch CI existed; push-triggered CI run on \`main\` (running T1's tests) is green`
+        : `T1 has no green \`ci\` check on PR head or push-triggered CI run on \`main\` yet`,
     };
   }
 

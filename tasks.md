@@ -1,9 +1,15 @@
 # Ironsworn Virtual GM – Task Catalog
 
-**Companion to [`plan.md`](./plan.md).** Each task is an exam exercise: **0–10 points**, **pass at 8**. Rubric and flow are in `plan.md` §8.  
+**Companion to [`plan.md`](./plan.md).** Each task is an exam exercise: **0–10 points**, **completed only at 100% (10/10 + every acceptance criterion)**. Rubric and flow are in `plan.md` §8.  
 **Tests:** Start with the two guided tutorials **T1** (Vitest) and **T2** (Zod). From there, every task gives a concrete list of test cases; **you write all `test`/`expect` lines yourself** (Red → Green). From **A7** onward, you also design the cases and acceptance checks yourself.
 
-**Status legend:** `open` · `in progress` · `passed (points)` · `retake`
+**Git & GitHub rules**
+- One branch + one Pull Request into `main` per task: branch `task/<id-lowercase>` (e.g. `task/t1`, `task/a1`), created from an up-to-date `main` only after all prerequisite issues are closed.
+- **Only 100% closes an issue, and only closed issues unlock the next task.** Never write `Closes #N` / `Fixes #N` in commits or PR text (use `refs #N`).
+- GitHub Issues + GitHub Actions CI (case IDs in test titles, live checklists on each issue, grader reference tests, branch protection) are set up **right after T1 closes**; from T2 onward CI tracks your progress on your issue.
+- **Leave `Status` rows and the Exam Log untouched** – the grader updates them on `main` when grading/closing so your branches never conflict here.
+
+**Status legend:** `open` · `in progress` · `retake` (graded < 10/10, fixing) · `closed (100%)`
 
 ---
 
@@ -11,7 +17,7 @@
 
 | | |
 |---|---|
-| **Status** | open |
+| **Status** | in progress |
 | **Prerequisite** | – |
 | **Duration** | ~35 min |
 | **Goal** | Learn the tooling and the anatomy of a test by writing practice tests with plain numbers. |
@@ -35,23 +41,30 @@ test("1 + 1 is 2", () => {
 - A plain `for` loop inside a test repeats a check many times (e.g. sampling random values). No helper or special syntax needed.
 - **Red → Green:** write the test first, run `npm test` and watch it fail, then make it pass. A failing test is information, not a mistake.
 
-**Setup you do in this task:** create `package.json` (`"type": "module"`, `"license": "MIT"`, scripts `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`) and `tsconfig.json` (`target: ES2022`, `module: ESNext`, `moduleResolution: Bundler`, `strict: true`, `noEmit: true`, `include: ["src", "tests"]`), then run `npm install -D typescript vitest zod @types/node`.
+**Setup state:** `package.json` already has `"type": "module"`, `"license": "MIT"`, scripts `"test": "vitest run"` and `"typecheck": "tsc --noEmit"`, and `typescript`, `vitest`, `zod`, `@types/node` are installed (done). What remains in this task: `tsconfig.json` (you write it yourself) and `tests/tutorial-vitest.test.ts`.
 
 ### Task
 
-1. Do the setup above.
-2. Create `tests/tutorial-vitest.test.ts` with practice tests using **only plain numbers** (no `src/` code yet):
+1. Make sure you are on up-to-date `main` (`git checkout main && git pull`), then create the task branch: `git checkout -b task/t1`.
+2. Run `npm install` once to confirm dependencies match `package-lock.json`, then write **`tsconfig.json` yourself** with `compilerOptions` (`target: "ES2022"`, `module: "ESNext"`, `moduleResolution: "Bundler"`, `strict: true`, `noEmit: true`) and top-level `"include": ["src", "tests"]`. (No comments needed – strict JSON.)
+3. Create `tests/tutorial-vitest.test.ts` with practice tests using **only plain numbers** (no `src/` code yet):
    - `test("1 + 1 is 2", ...)` → `expect(1 + 1).toBe(2)`
    - `test("0.4 * 10 is 4", ...)` → `expect(0.4 * 10).toBe(4)`
    - a range check with a `for` loop (5 iterations): each value `>= 0` and `<= 4`
    - an **intentional failure**: `expect(1).toBe(2)` → run `npm test`, read the expected/received output, then fix it to `expect(1).toBe(1)`
    - `expect(() => { throw new Error("nope"); }).toThrow("nope")`
+4. Verify locally: `npm test` and `npm run typecheck` both pass.
+5. Commit atomically with conventional commits (e.g. `chore(tsconfig): add TypeScript configuration` and `test(tutorial): add Vitest practice tests`), push (`git push -u origin task/t1`), and open a Pull Request on GitHub from `task/t1` into `main` (title e.g. `test(tutorial): T1 first Vitest tests`, body summarizing what you learned – **no `Closes` keyword**).
+6. Grader reviews the PR against the rubric: **10/10 required** plus every acceptance criterion below. If anything is below full marks, fix on the same `task/t1` branch and push again.
+7. Once approved at 10/10, merge the PR on GitHub into `main`. **Right after T1 closes**, the grader sets up all GitHub Issues, GitHub Actions CI, reference tests, case IDs, and branch protection on `main` – T2 already runs inside that full pipeline.
 
 ### Acceptance Criteria
 
-- `npm test` runs your practice file with all tests green.
+- `tsconfig.json` uses the exact options above and includes both `src` and `tests`.
+- `npm test` runs your practice file with all tests green (no other failing test files).
 - `npm run typecheck` passes.
 - You can point to the line in Vitest's output showing *expected* vs. *received* from the intentional failure.
+- Graded **10/10** and PR merged.
 
 > **Why now?** Every later task asks you to write tests yourself. Learning the three-line `test`/`expect` shape once, on trivial numbers, keeps A1 focused on dice logic instead of debugging test syntax.
 
@@ -64,7 +77,7 @@ test("1 + 1 is 2", () => {
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | T1 passed |
+| **Prerequisite** | T1 closed (100%) |
 | **Duration** | ~35 min |
 | **Goal** | Learn how Zod validates untrusted data and gives you TypeScript types for free. |
 | **Exam focus** | Schemas, `.parse` vs `.safeParse`, `z.infer` |
@@ -130,7 +143,7 @@ Create `tests/tutorial-zod.test.ts` and practice (import `z` from `"zod"`):
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | T1 passed |
+| **Prerequisite** | T1 closed (100%) |
 | **Duration** | ~25 min |
 | **Goal** | Establish the simplest testing principle on real domain code: `Math.random()` is isolated in thin wrappers, while all testable logic takes plain numbers. |
 | **Exam focus** | Determinism, module structure |
@@ -186,7 +199,7 @@ From `../src/domain/rng`:
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A1 and T2 passed |
+| **Prerequisite** | A1 and T2 closed (100%) |
 | **Duration** | ~40 min |
 | **Goal** | The shared foundation for vows, journeys, combat, and bonds, and your first real Zod schema. |
 | **Exam focus** | Zod schemas, clamping, rulebook fidelity |
@@ -236,7 +249,7 @@ From `../src/domain/ranks`:
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A2 passed |
+| **Prerequisite** | A2 closed (100%) |
 | **Duration** | ~45 min |
 | **Goal** | The core roll of nearly every move (rulebook p. 8–10) – plus the reusable comparison function. |
 | **Exam focus** | Pure functions, unions, ties, clamping |
@@ -302,7 +315,7 @@ From `../src/domain/roll`:
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A3 passed |
+| **Prerequisite** | A3 closed (100%) |
 | **Duration** | ~25 min |
 | **Goal** | Resolving vows, journeys, combat, and epilogues (rulebook p. 17–18). |
 | **Exam focus** | Rule contrast, reuse, no hidden parameters |
@@ -346,7 +359,7 @@ From `../src/domain/roll` (and `filledBoxes` from `../src/domain/ranks`):
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A4 passed |
+| **Prerequisite** | A4 closed (100%) |
 | **Duration** | ~60 min |
 | **Goal** | The system's central buffer, complete and rule-compliant (rulebook p. 11–14). |
 | **Exam focus** | State transitions, boundaries, interaction with A3 |
@@ -397,7 +410,7 @@ Rules:
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A5 passed |
+| **Prerequisite** | A5 closed (100%) |
 | **Duration** | ~60 min |
 | **Goal** | The 16 results + recursion – the first step toward *concrete* consequences, still entirely without AI. |
 | **Exam focus** | Tables as data, recursion, explicit inputs |
@@ -442,7 +455,7 @@ export function payThePrice(rolls: number[]): {
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A6 passed |
+| **Prerequisite** | A6 closed (100%) |
 | **Duration** | ~75 min |
 | **Goal** | The data model that makes your core objective possible. |
 | **Exam focus** | Graph edges, immutability, auditability |
@@ -474,7 +487,7 @@ Create `src/domain/relationships.ts` (Zod schemas + functions):
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A7 passed |
+| **Prerequisite** | A7 closed (100%) |
 | **Duration** | ~90 min |
 | **Goal** | **Your core objective.** Send only the data genuinely relevant to the scene / addressed person / oracle result. |
 | **Exam focus** | Pure function, prompt budget, information boundaries |
@@ -529,7 +542,7 @@ export function buildBriefing(input: ContextInput): string;
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A8 passed |
+| **Prerequisite** | A8 closed (100%) |
 | **Duration** | ~75 min |
 | **Goal** | State survives a restart without enlarging the prompt. |
 | **Exam focus** | Atomic writes, event log, ring buffer |
@@ -559,7 +572,7 @@ Create `src/store/campaign-store.ts`:
 | | |
 |---|---|
 | **Status** | open |
-| **Prerequisite** | A9 passed |
+| **Prerequisite** | A9 closed (100%) |
 | **Duration** | ~120 min |
 | **Goal** | Close the loop: `oracle_tag` → **concrete consequence + validated state deltas**. |
 | **Exam focus** | Zod contract, untrusted input, applying deltas server-side |
@@ -604,17 +617,17 @@ Create `src/store/campaign-store.ts`:
 
 ## Exam Log
 
-| Task | Date | Points (0–10) | Status | Grader notes |
-|---|---|---|---|---|
-| T1 | | | open | |
-| T2 | | | open | |
-| A1 | | | open | |
-| A2 | | | open | |
-| A3 | | | open | |
-| A4 | | | open | |
-| A5 | | | open | |
-| A6 | | | open | |
-| A7 | | | open | |
-| A8 | | | open | |
-| A9 | | | open | |
-| A10 | | | open | |
+| Task | Issue | Date | Points (0–10) | Status | Grader notes |
+|---|---|---|---|---|---|
+| T1 | – (pre-CI) | | | in progress | |
+| T2 | | | | open | |
+| A1 | | | | open | |
+| A2 | | | | open | |
+| A3 | | | | open | |
+| A4 | | | | open | |
+| A5 | | | | open | |
+| A6 | | | | open | |
+| A7 | | | | open | |
+| A8 | | | | open | |
+| A9 | | | | open | |
+| A10 | | | | open | |

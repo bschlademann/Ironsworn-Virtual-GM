@@ -135,7 +135,7 @@ type ConcreteConsequence = {
 
 | Principle | Consequence for the build order |
 |---|---|
-| **Smallest feedback loop first** | A1 ends with a green test before any domain logic begins. |
+| **Smallest feedback loop first** | T1 gets a green Vitest test running before any domain logic begins. |
 | **Data model before behavior** | Ranks/tracks/schemas first, then functions on top of them. |
 | **Pure before impure** | Pure rules and context selection first, then store, then AI. |
 | **Guided tutorials before graded tasks** | T1 (Vitest) and T2 (Zod) teach the tools on trivial numbers before A1–A10 apply them to Ironsworn rules. |
@@ -178,31 +178,56 @@ T1 and T2 use standalone practice files (`tests/tutorial-vitest.test.ts`, `tests
 
 ---
 
-## 8. Grading (Exam Mode)
+## 8. Grading (Exam Mode), Git Workflow, and GitHub Tracking
 
-Each task is graded **0–10 points**. **8 points or more = passed**, otherwise targeted feedback + a small follow-up exercise, then re-grading. **No full solution** from the grader – you write the code yourself.
+Each task is graded on the **0–10 rubric** below. **Only 100% completes a task:** **10/10 points**, every acceptance criterion met, and every CI and grader checklist item fulfilled. Anything below 10/10 gives itemized feedback on what was fulfilled and what wasn't → you fix it → re-grade. **No full solution** from the grader – you write the code yourself.
 
-| Criterion | Weight |
-|---|---|
-| Correctness against the rulebook | 3 |
-| Edge cases (ties, clamping, recursion, boundaries) | 2 |
-| Type safety & Zod schema usage | 2 |
-| Test coverage & determinism | 2 |
-| Layer separation / context minimalism | 1 |
+**Strict unlock rule:** A task starts only when all its prerequisites are **closed at 100%** (GitHub issue closed). There is no partial unlock at 8 points.
+
+| Criterion | Weight | Full credit |
+|---|---|---|
+| Correctness against the rulebook | 3 | 3/3 |
+| Edge cases (ties, clamping, recursion, boundaries) | 2 | 2/2 |
+| Type safety & Zod schema usage | 2 | 2/2 |
+| Test coverage & determinism | 2 | 2/2 |
+| Layer separation / context minimalism | 1 | 1/1 |
+
+### Branch + PR per task
+
+Every task (including T1) follows the same Git shape:
+
+1. **Branch from up-to-date `main`:** `git checkout main`, `git pull`, `git checkout -b task/<id-lowercase>` – e.g. `task/t1`, `task/t2`, `task/a1`. Create a branch only once all prerequisite issues are closed.
+2. **Atomic conventional commits** (`feat`, `fix`, `test`, `docs`, `chore`). If you reference an issue, write `refs #<issue>` – **never `Closes #N` or `Fixes #N`**, because GitHub auto-closes those on merge regardless of whether 100% is met.
+3. **Local gate before pushing:** `npm test` and `npm run typecheck` both pass.
+4. **Push and open a Pull Request** from `task/<id>` into `main`. Reference the issue in the PR body with `refs #<issue>` only.
+5. **Grading happens on the PR and the GitHub issue.** The learner never edits task `Status` rows or the Exam Log in `tasks.md` (the grader maintains those on `main` after closing, so branches never conflict on `tasks.md`).
+6. **Merge only at 100% approval:** merge happens only once the grader gives 10/10, every acceptance criterion is met, and (from T2 onward) all required CI checks are green. After merge, `main` is updated, the task's issue is closed via an explicit API call (never via keywords), and the grader records `closed (100%)` in `tasks.md` on `main`.
+7. **Next branch** is created from the updated `main` only after all prerequisite issues are closed.
+
+### GitHub Issues + CI tracking (set up right after T1 closes)
+
+T1 runs before CI exists, so T1 is graded manually on its PR (10/10 required, branch + PR + merge still apply). **Immediately after T1 closes**, the grader builds this infrastructure:
+
+- **One GitHub issue per task** (T1–A10): T1 is backfilled with its 10/10 result and PR link and closed immediately, so milestones reflect real progress. Each issue body contains Goal, *Why now?*, and two checklists – **Auto-checked by CI** and **Checked by grader** – using `- [ ]` / `- [x]` task lists (GitHub renders progress bars). Tasks map to milestones (`M0`–`M4`) and labels (`task`, `tutorial`, `domain`).
+- **GitHub Actions CI** (`.github/workflows/ci.yml`) runs on every PR to `main` and every push to `main`: clean `npm ci`, `npm run typecheck`, `npm test`, grader-owned reference tests (kept in a separate `exam-tests/` directory, never edited by the learner), and task-specific static checks (e.g. `Math.random()` only inside `d6()`/`d10()`/`d100()`). Reference tests protect against accidentally passing a rulebook requirement with a weak self-written assertion; learner-written tests in `tests/` remain required and graded on quality.
+- **Case IDs map tests to checklist items:** from T2 onward, every test case in `tasks.md` gets a stable ID (e.g. `T2-C1`, `A1-C3`). You include that ID in your `test("A1-C1: ...")` title; CI reads Vitest's JSON reporter output and ticks exactly the boxes whose tests passed. **Coverage percentages are never the 100% gate** (line coverage ≠ rule verification).
+- **Both checklists must reach 100% to close:** CI updates its boxes and comments a fulfilled/unfulfilled breakdown on every run. The grader ticks non-automatable boxes (code readability, rule reasoning, `Why now?` answers, A10 quality) and adds label `grader: approved` at 10/10. Only a script that verifies *all* boxes ticked + CI green + `grader: approved` closes the issue via the GitHub API. Prematurely closed issues are reopened with a comment naming what's missing.
+- **Branch protection on `main`:** requires a Pull Request and passing required CI status checks before merging. (Enabled during the post-T1 setup.)
+- **Division of labour on tooling files:** workflow YAML and GitHub API client code are generated and explained line by line by the grader (with one small guided edit by the learner), never memorized from scratch. Pure checklist-summary functions are plain TypeScript and may later become a learner exercise. The learner writes `package.json` scripts, `tsconfig.json`, all `src/` code, and all `tests/` tests themselves. CI updates `tasks.lock.json` (task → issue number mapping) and never commits or pushes to `main` directly; issue state lives on GitHub.
 
 **Flow per task**
 
-1. Grader gives the spec + a list of concrete test cases (no implementation, no test code).
-2. You write the implementation and (from A7 onward) your own tests.
-3. Grader reads your work, assigns points per rubric, names concrete weaknesses.
-4. Below 8 points: fix + optional follow-up question → re-grade.
-5. Only after passing → next task.
+1. Grader confirms all prerequisite issues are closed (100%) and opens the task's GitHub issue (after T1; for T1 itself no issue exists yet). You create branch `task/<id>` from updated `main`.
+2. Grader gives the spec + a list of concrete test cases with IDs (from T2 onward; no implementation, no test code). You write the implementation and all `test`/`expect` lines yourself (from A7 onward you also design the cases).
+3. CI runs on the PR and updates the issue; grader reviews the code, assigns points per rubric, and lists concrete fulfilled/unfulfilled items.
+4. Below 10/10 (or any unchecked box): status `retake` → targeted fix + optional follow-up question → push to the same `task/<id>` branch → CI re-runs → re-grade.
+5. Only at 10/10 **and** 100% of all checklist items does the PR merge, the issue close, and the next prerequisite unlock.
 
 **Didactic progression of tests:**
 
-- **T1–T2:** guided tutorials (short teach-section + worked example + practice exercise), graded with the same 0–10 rubric.
-- **A1–A6:** concrete test cases given as a list → you write the `test`/`expect` lines yourself.
-- **A7–A10:** spec + acceptance criteria only → you design the cases, tests, and implementation yourself.
+- **T1–T2:** guided tutorials (short teach-section + worked example + practice exercise), graded with the same 0–10 rubric (10/10 to close).
+- **A1–A6:** concrete test cases given as a list with IDs → you write the `test`/`expect` lines yourself, with the case ID in the test title.
+- **A7–A10:** spec + acceptance criteria → you design the cases, tests, and implementation yourself (CI runs reference tests and static checks alongside yours).
 
 ---
 
@@ -210,7 +235,7 @@ Each task is graded **0–10 points**. **8 points or more = passed**, otherwise 
 
 | Milestone | Tasks | Done when |
 |---|---|---|
-| **M0 – Foundation** | T1, T2, A1–A4 | Vitest + Zod tutorials passed, pure dice conversion, tracks, action/progress roll, all self-written tests green |
+| **M0 – Foundation** | T1, T2, A1–A4 | All six issues closed at 100%: Vitest + Zod tutorials, pure dice conversion, tracks, action/progress roll |
 | **M1 – State & Rules** | A5–A6 | Momentum complete, *Pay the Price* incl. recursion, all tests green |
 | **M2 – Relationships & Context** | A7–A8 | Directed edges with history, ContextBuilder with focus tiers and prompt-budget test |
 | **M3 – Persistence** | A9 | Atomic writes, JSONL log, ring buffer, restart test |
@@ -220,4 +245,4 @@ Each task is graded **0–10 points**. **8 points or more = passed**, otherwise 
 
 ## 10. Existing Files
 
-`notes.md` (Chartopia comparison) and `docs/ironsworn-rulebook.md` are reference material and stay unchanged. In particular, `notes.md` documents discrepancies between the rulebook and Chartopia (e.g., Oracle 19 `81–93/94–00` in the book vs. `81–90/91–100`): **Always treat the rulebook as the source of truth.**
+`notes.md` (Chartopia comparison) and `docs/Ironsworn-Rulebook.md` are reference material and stay unchanged. In particular, `notes.md` documents discrepancies between the rulebook and Chartopia (e.g., Oracle 19 `81–93/94–00` in the book vs. `81–90/91–100`): **Always treat the rulebook as the source of truth.**

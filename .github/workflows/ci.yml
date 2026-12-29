@@ -60,7 +60,9 @@ jobs:
   ci:
     # Rent a fresh Ubuntu Linux machine from GitHub for each run.
     runs-on: ubuntu-latest
-    # TODO(learner): add timeout-minutes here (job-level timeout in minutes)
+    #  without timeout-minutes, a stuck GitHub job can run for 360 minutes (6 hours) 
+    #  before GitHub kills it. Setting 10 caps this job at 10 minutes
+    timeout-minutes: 10
     # `steps:` run in order on that same machine. If a `run:` command exits with
     # a non-zero exit code, the step (and therefore the `ci` job) fails.
     steps:

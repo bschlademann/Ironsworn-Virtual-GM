@@ -77,11 +77,13 @@ type Outcome = "strong_hit" | "weak_hit" | "miss";
 type ProgressTrack = { rank: ChallengeRank | null; ticks: number }; // 10 boxes × 4 ticks
 type Momentum = { current: number; max: number; reset: number };    // -6..+10
 type Character = {
+  id: string;                     // "pc" by convention (reserved PC id)
+  name: string;
   stats: { edge: number; heart: number; iron: number; shadow: number; wits: number };
   health: number; spirit: number; supply: number;                   // 0..+5
   momentum: Momentum;
   debilities: string[];
-  vows: Array<{ id: string; text: string; rank: ChallengeRank; track: ProgressTrack }>;
+  vows: Array<{ id: string; text: string; rank: ChallengeRank; ticks: number }>;
 };
 
 // Relationship = directed edge, never prose
@@ -93,16 +95,19 @@ type Relationship = {
   notes: string;
   affinity: number;               // -10..+10
   disposition: "friendly" | "indifferent" | "hostile";
-  history: Array<{ reason: string; at: string; delta?: number; disposition?: string }>;
+  history: Array<{ reason: string; at: string; delta?: number; disposition?: string; previousLabel?: string }>;
 };
 
 type Npc = {
   id: string; name: string;
   ogas: { occupation: string; goal: string; attitude: string; stake: string };
-  relationships: Relationship[];
-  knowledge: Array<{ factId: string; state: "knows" | "believes" | "suspects" | "unaware" }>;
+  // Directed edges live in ONE place (the relationship list / relationships state), never duplicated inside Npc.
+  knowledge: Array<{ factId: string; summary: string; state: "knows" | "believes" | "suspects" | "unaware" }>;
   secrets: string[];              // never leaves the store unfiltered
 };
+
+type Scene = { location: string; situation: string; presentNpcIds: string[] };
+type TurnHistoryEntry = { id: string; at: string; text: string };
 
 // Concretization (A10): the model only proposes
 type ConcreteConsequence = {
@@ -145,13 +150,13 @@ type ConcreteConsequence = {
 
 **Technical vs. didactic order**
 
-- *Technically hard:* T1 → A1, T1 → T2 → A2, A2 → A3 → A5 → A10, A2/A7 → A10. Without a predecessor, a symbol or skill is missing.
+- *Technically hard:* T1 → A1, T1 → T2 → A2, A2 → A3 → A4 → A5 → A10, A2/A7 → A10. Without a predecessor, a symbol or skill is missing.
 - *Didactically chosen:* T1/T2 before A1/A2, A8 before A9, A10 last. Technically A9 could come before A8 – but then context selection would disappear into file-reading code and could not be tested in isolation.
 
 ```text
 T1 ──► A1 ──► A2 ──► A3 ──► A4
- │            ▲       │
- └──► T2 ─────┘       └────► A5 ──► A6 ──► A7 ──► A8 ──► A9 ──► A10
+ │            ▲               │
+ └──► T2 ─────┘               └────► A5 ──► A6 ──► A7 ──► A8 ──► A9 ──► A10
 ```
 
 **Four questions for every new task**
@@ -213,11 +218,11 @@ T1 runs before CI exists, so T1 is graded manually on its PR (10/10 required, br
 - **Case IDs map tests to checklist items:** from T2 onward, every test case in `tasks.md` gets a stable ID (e.g. `T2-C1`, `A1-C3`). You include that ID in your `test("A1-C1: ...")` title; CI reads Vitest's JSON reporter output and ticks exactly the boxes whose tests passed. **Coverage percentages are never the 100% gate** (line coverage ≠ rule verification).
 - **Both checklists must reach 100% to close:** CI updates its boxes and comments a fulfilled/unfulfilled breakdown on every run. The grader ticks non-automatable boxes (code readability, rule reasoning, `Why now?` answers, A10 quality) and adds label `grader: approved` at 10/10. Only a script that verifies *all* boxes ticked + CI green + `grader: approved` closes the issue via the GitHub API. Prematurely closed issues are reopened with a comment naming what's missing.
 - **Branch protection on `main`:** requires a Pull Request and passing required CI status checks before merging. (Enabled during the post-T1 setup.)
-- **Division of labour on tooling files:** workflow YAML and GitHub API client code are generated and explained line by line by the grader (with one small guided edit by the learner), never memorized from scratch. Pure checklist-summary functions are plain TypeScript and may later become a learner exercise. The learner writes `package.json` scripts, `tsconfig.json`, all `src/` code, and all `tests/` tests themselves. CI updates `tasks.lock.json` (task → issue number mapping) and never commits or pushes to `main` directly; issue state lives on GitHub.
+- **Division of labour on tooling files:** workflow YAML and GitHub API client code are generated and explained line by line by the grader (with one small guided edit by the learner), never memorized from scratch. Pure checklist-summary functions are plain TypeScript and may later become a learner exercise. The learner writes `package.json` scripts, `tsconfig.json`, all `src/` code, and all `tests/` tests themselves. `tasks.lock.json` (task → issue number mapping) is written once on `main` by the grader during setup and read by CI; CI never commits or pushes anywhere — issue state and checklists live on GitHub.
 
 **Flow per task**
 
-1. Grader confirms all prerequisite issues are closed (100%) and opens the task's GitHub issue (after T1; for T1 itself no issue exists yet). You create branch `task/<id>` from updated `main`.
+1. Grader confirms all prerequisite issues are closed (100%). Every task T1–A10 has a GitHub issue (created right after T1 closes; T1's issue is backfilled with 10/10 + PR link and closed immediately). You create branch `task/<id>` from updated `main`.
 2. Grader gives the spec + a list of concrete test cases with IDs (from T2 onward; no implementation, no test code). You write the implementation and all `test`/`expect` lines yourself (from A7 onward you also design the cases).
 3. CI runs on the PR and updates the issue; grader reviews the code, assigns points per rubric, and lists concrete fulfilled/unfulfilled items.
 4. Below 10/10 (or any unchecked box): status `retake` → targeted fix + optional follow-up question → push to the same `task/<id>` branch → CI re-runs → re-grade.

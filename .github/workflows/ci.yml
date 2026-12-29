@@ -1,46 +1,102 @@
+# ============================================================================
 # GitHub Actions workflow for the Ironsworn Virtual GM project.
-# Generated and explained by the grader (plan.md §8). Not learner-authored.
+#
+# Written and explained by the grader (plan.md §8). You never write this YAML
+# from scratch. In YAML, anything after a `#` at the start of a line is a
+# COMMENT: GitHub's YAML parser deletes comments before reading any settings,
+# so adding or editing comments can never change what the workflow does.
+#
+# Two-space indentation is significant in YAML: indented blocks belong to the
+# key above them. Always use spaces here, never Tab characters.
+# ============================================================================
+
+# Human-readable name of this workflow. It shows up in the GitHub "Actions" tab.
 name: CI
 
+# `on:` lists the events that cause GitHub to run this workflow.
 on:
+  # 1. Pull requests targeting `main` (branch merges into main).
   pull_request:
     branches: [main]
+    # Only these activity types trigger CI. `synchronize` is GitHub's name for
+    # "new commits pushed to an already-open PR". `edited` matters because our
+    # static check scans PR titles/bodies for forbidden auto-close keywords.
     types: [opened, synchronize, reopened, ready_for_review, edited]
+
+  # 2. Direct pushes to `main` (e.g. right after a PR is merged, or grader
+  #    bookkeeping updates to tasks.md on main).
   push:
     branches: [main]
+
+  # 3. When ANY GitHub issue is closed (by anyone, by hand or by script).
+  #    CI checks whether that issue was allowed to close and reopens it if not.
   issues:
     types: [closed]
 
+# `permissions:` limits what the automatic GITHUB_TOKEN password can do.
+# We give it the minimum extra permissions our scripts need:
 permissions:
-  contents: read
-  issues: write
-  pull-requests: write
-  checks: read
+  contents: read          # download the repository code (git checkout)
+  issues: write           # edit task issue checklists and post issue comments
+  pull-requests: write    # post sticky CI status comments on pull requests
+  checks: read            # read `ci` check-run results via the GitHub API
 
+# `concurrency:` controls overlapping runs of this workflow.
 concurrency:
+  # Runs in the same group are queued/cancelled together. The `${{ ... }}` syntax
+  # is GitHub's expression language; `a || b || c` picks the first non-empty value:
+  #   - on PR runs:      ci-pull_request-<PR number>
+  #   - on issue runs:   ci-issues-<issue number>
+  #   - on push runs:    ci-push-refs/heads/main
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+  # Cancel older runs ONLY on pull requests (if you push twice fast to task/t2,
+  # you only care about the newest commit). Never cancel runs on main or guards.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# `jobs:` defines what work to do. We have ONE job with ID `ci`. GitHub names its
+# check run after the job ID when there is no `name:` override, so the required
+# status check on `main` is named exactly `ci` (lowercase).
 jobs:
   ci:
+    # Rent a fresh Ubuntu Linux machine from GitHub for each run.
     runs-on: ubuntu-latest
     # TODO(learner): add timeout-minutes here (job-level timeout in minutes)
+    # `steps:` run in order on that same machine. If a `run:` command exits with
+    # a non-zero exit code, the step (and therefore the `ci` job) fails.
     steps:
+      # Step 1: download the repository code onto the fresh machine.
       - name: Check out commit under test
         uses: actions/checkout@v4
         with:
+          # On PRs, checkout defaults to a temporary merge commit (main + PR),
+          # whose commit SHA is NOT your branch's latest commit. Checking out
+          # `pull_request.head.sha` tests your exact branch commit, so a green
+          # `ci` check is attached to that exact commit SHA. On push/issue
+          # events there is no pull_request object, so we use `github.sha`.
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
+      # Step 2: install Node.js 22 on the fresh machine.
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
+          cache: npm   # remember downloaded npm packages between runs (faster)
 
+      # Step 3: install dependencies cleanly from package-lock.json.
+      # `npm ci` never updates the lockfile and fails if package.json and the
+      # lockfile disagree, which guarantees reproducible installs.
       - name: Install dependencies from lockfile
         run: npm ci
 
+      # Step 4: run all gates in one script instead of separate YAML steps.
+      # Why one script? Separate YAML steps stop on the first failure. Our
+      # script runs EVERY gate (typecheck, learner tests, grader unit tests,
+      # reference tests, static checks) without stopping early, so you see all
+      # problems at once and the issue checklist is always updated.
       - name: Run all CI gates and update task issue
         env:
+          # Pass GitHub's temporary token into our Node script as an env var.
+          # The script uses it to read issues and write checklist ticks/comments.
+          # It never commits or pushes code.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/ci-run-all.mjs

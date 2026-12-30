@@ -1,51 +1,51 @@
 import { test, expect, vi } from "vitest";
 import * as rng from "../src/domain/rng";
 
-test("reference A1: dieFromRoll, d6FromRoll, d10FromRoll map [0, 1) onto 1..sides", () => {
-  expect(rng.dieFromRoll(6, 0)).toBe(1);
-  expect(rng.dieFromRoll(6, 0.999999)).toBe(6);
-  expect(rng.dieFromRoll(20, 0)).toBe(1);
-  expect(rng.dieFromRoll(20, 0.5)).toBe(11);
-  expect(rng.dieFromRoll(20, 0.999)).toBe(20);
-  expect(rng.dieFromRoll(10, 0.05)).toBe(1);
-  expect(rng.dieFromRoll(10, 0.1)).toBe(2);
+test("reference A1: dieFromRand, d6FromRand, d10FromRand map [0, 1) onto 1..sides", () => {
+  expect(rng.dieFromRand(6, 0)).toBe(1);
+  expect(rng.dieFromRand(6, 0.999999)).toBe(6);
+  expect(rng.dieFromRand(20, 0)).toBe(1);
+  expect(rng.dieFromRand(20, 0.5)).toBe(11);
+  expect(rng.dieFromRand(20, 0.999)).toBe(20);
+  expect(rng.dieFromRand(10, 0.05)).toBe(1);
+  expect(rng.dieFromRand(10, 0.1)).toBe(2);
 
-  for (const roll of [0, 0.01, 0.16, 0.17, 0.33, 0.5, 0.66, 0.83, 0.99, 0.9999]) {
-    expect(rng.d6FromRoll(roll)).toBe(Math.floor(roll * 6) + 1);
-    expect(rng.d10FromRoll(roll)).toBe(Math.floor(roll * 10) + 1);
-    expect(rng.dieFromRoll(8, roll)).toBe(Math.floor(roll * 8) + 1);
+  for (const rand of [0, 0.01, 0.16, 0.17, 0.33, 0.5, 0.66, 0.83, 0.99, 0.9999]) {
+    expect(rng.d6FromRand(rand)).toBe(Math.floor(rand * 6) + 1);
+    expect(rng.d10FromRand(rand)).toBe(Math.floor(rand * 10) + 1);
+    expect(rng.dieFromRand(8, rand)).toBe(Math.floor(rand * 8) + 1);
   }
 });
 
-test("reference A1: d100FromRolls uses digits 0..9 and maps 0,0 to 100", () => {
-  expect(rng.d100FromRolls(0, 0)).toBe(100);
-  expect(rng.d100FromRolls(0, 0.999)).toBe(9);
-  expect(rng.d100FromRolls(0.1, 0)).toBe(10);
-  expect(rng.d100FromRolls(0.1, 0.099)).toBe(10);
-  expect(rng.d100FromRolls(0.09, 0.2)).toBe(2);
-  expect(rng.d100FromRolls(0.4, 0.2)).toBe(42);
-  expect(rng.d100FromRolls(0.9, 0.9)).toBe(99);
-  expect(rng.d100FromRolls(0.999, 0.999)).toBe(99);
-  expect(rng.d100FromRolls(0.5, 0.5)).toBe(55);
+test("reference A1: d100FromRands uses digits 0..9 and maps 0,0 to 100", () => {
+  expect(rng.d100FromRands(0, 0)).toBe(100);
+  expect(rng.d100FromRands(0, 0.999)).toBe(9);
+  expect(rng.d100FromRands(0.1, 0)).toBe(10);
+  expect(rng.d100FromRands(0.1, 0.099)).toBe(10);
+  expect(rng.d100FromRands(0.09, 0.2)).toBe(2);
+  expect(rng.d100FromRands(0.4, 0.2)).toBe(42);
+  expect(rng.d100FromRands(0.9, 0.9)).toBe(99);
+  expect(rng.d100FromRands(0.999, 0.999)).toBe(99);
+  expect(rng.d100FromRands(0.5, 0.5)).toBe(55);
 
   // Exhaustive sweep over the 100 digit combinations (represented by exact tenths).
   for (let tens = 0; tens < 10; tens++) {
     for (let ones = 0; ones < 10; ones++) {
       const expected = tens === 0 && ones === 0 ? 100 : tens * 10 + ones;
-      expect(rng.d100FromRolls(tens / 10, ones / 10)).toBe(expected);
+      expect(rng.d100FromRands(tens / 10, ones / 10)).toBe(expected);
     }
   }
 });
 
-test("reference A1: pure FromRoll functions never call Math.random()", () => {
+test("reference A1: pure FromRand functions never call Math.random()", () => {
   const spy = vi.spyOn(Math, "random").mockImplementation(() => {
     throw new Error("Math.random() must not be called inside pure conversion functions");
   });
   try {
-    expect(rng.dieFromRoll(6, 0.4)).toBe(3);
-    expect(rng.d6FromRoll(0.4)).toBe(3);
-    expect(rng.d10FromRoll(0.4)).toBe(5);
-    expect(rng.d100FromRolls(0.4, 0.2)).toBe(42);
+    expect(rng.dieFromRand(6, 0.4)).toBe(3);
+    expect(rng.d6FromRand(0.4)).toBe(3);
+    expect(rng.d10FromRand(0.4)).toBe(5);
+    expect(rng.d100FromRands(0.4, 0.2)).toBe(42);
     expect(spy).not.toHaveBeenCalled();
   } finally {
     spy.mockRestore();

@@ -57,14 +57,14 @@ test("TASK_PREREQS matches plan dependency graph (acyclic, earlier tasks only)",
 test("selectExamFiles runs current task + prerequisites, never future tasks", () => {
   const manifest = {
     T2: { file: "exam-tests/t2.test.ts", target: "tests/tutorial-zod.test.ts", symbol: null },
-    A1: { file: "exam-tests/a1.test.ts", target: "src/domain/rng.ts", symbol: "d6FromRoll" },
+    A1: { file: "exam-tests/a1.test.ts", target: "src/domain/rng.ts", symbol: "d6FromRand" },
     A2: { file: "exam-tests/a2.test.ts", target: "src/domain/ranks.ts", symbol: "markProgress" },
     A3: { file: "exam-tests/a3.test.ts", target: "src/domain/roll.ts", symbol: "actionRoll" },
     A4: { file: "exam-tests/a4.test.ts", target: "src/domain/roll.ts", symbol: "progressRoll" },
   };
   const filesOnDisk = {
     "tests/tutorial-zod.test.ts": "test('T2-C1', ...)",
-    "src/domain/rng.ts": "export function d6FromRoll() {}",
+    "src/domain/rng.ts": "export function d6FromRand() {}",
     "src/domain/ranks.ts": "export function markProgress() {}",
     "src/domain/roll.ts": "export function actionRoll() {}", // A3 done, progressRoll NOT written yet
   };

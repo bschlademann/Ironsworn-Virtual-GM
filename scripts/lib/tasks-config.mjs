@@ -85,7 +85,7 @@ export const MANUAL_ACCEPTANCE_ITEMS = {
 export const EXAM_MANIFEST = {
   T1: { file: null, target: null, symbol: null },
   T2: { file: "exam-tests/t2-zod.test.ts", target: "tests/tutorial-zod.test.ts", symbol: null },
-  A1: { file: "exam-tests/a1-rng.test.ts", target: "src/domain/rng.ts", symbol: "d6FromRoll" },
+  A1: { file: "exam-tests/a1-rng.test.ts", target: "src/domain/rng.ts", symbol: "d6FromRand" },
   A2: { file: "exam-tests/a2-ranks.test.ts", target: "src/domain/ranks.ts", symbol: "markProgress" },
   A3: { file: "exam-tests/a3-action-roll.test.ts", target: "src/domain/roll.ts", symbol: "actionRoll" },
   A4: { file: "exam-tests/a4-progress-roll.test.ts", target: "src/domain/roll.ts", symbol: "progressRoll" },

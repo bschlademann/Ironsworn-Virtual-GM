@@ -50,13 +50,13 @@ test("countParameters handles empty, typed, default, and destructured parameters
 test("findNamedFunctionRanges finds function declarations and arrow consts with bodies", () => {
   const code = stripCommentsAndStrings(`
     export function d6() { return Math.floor(Math.random() * 6) + 1; }
-    export function d100FromRolls(a: number, b: number): number { return 1; }
+    export function d100FromRands(a: number, b: number): number { return 1; }
     export const d10 = () => { return Math.floor(Math.random() * 10) + 1; };
   `);
   const ranges = findNamedFunctionRanges(code);
   const names = ranges.map((r) => r.name);
   assert.ok(names.includes("d6"));
-  assert.ok(names.includes("d100FromRolls"));
+  assert.ok(names.includes("d100FromRands"));
   assert.ok(names.includes("d10"));
   const d6 = ranges.find((r) => r.name === "d6");
   assert.equal(d6.paramCount, 0);
@@ -64,7 +64,7 @@ test("findNamedFunctionRanges finds function declarations and arrow consts with 
 });
 
 function d100Param(ranges) {
-  return ranges.find((r) => r.name === "d100FromRolls").paramCount;
+  return ranges.find((r) => r.name === "d100FromRands").paramCount;
 }
 
 test("findNamedFunctionRanges handles concise arrows, single-param arrows, and object methods", () => {

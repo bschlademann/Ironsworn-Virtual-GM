@@ -105,7 +105,7 @@ export function checkMathRandomPlacement(files) {
         );
       } else if (innermost.paramCount !== 0) {
         violations.push(
-          `${normalizedPath}:${line}: wrapper ${innermost.name} must take 0 arguments (pure logic belongs in ...FromRoll)`
+          `${normalizedPath}:${line}: wrapper ${innermost.name} must take 0 arguments (pure logic belongs in ...FromRand)`
         );
       }
 

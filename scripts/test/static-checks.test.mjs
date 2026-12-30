@@ -14,7 +14,7 @@ test("checkMathRandomPlacement allows Math.random only in zero-arg wrappers in r
     path: "src/domain/rng.ts",
     source: `
       // Math.random() mentioned in a comment is fine
-      export function dieFromRoll(sides: number, roll: number): number {
+      export function dieFromRand(sides: number, roll: number): number {
         return Math.floor(roll * sides) + 1;
       }
       export function d6() { return Math.floor(Math.random() * 6) + 1; }
@@ -30,7 +30,7 @@ test("checkMathRandomPlacement flags Math.random in pure functions, top-level, w
     path: "src/domain/rng.ts",
     source: `
       const seed = Math.random();
-      export function dieFromRoll(sides: number, roll: number): number {
+      export function dieFromRand(sides: number, roll: number): number {
         return Math.floor(Math.random() * sides) + 1;
       }
       export function d6(extra: number) { return Math.floor(Math.random() * 6) + extra; }

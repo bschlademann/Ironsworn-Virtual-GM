@@ -17,23 +17,17 @@ test("reference A1: dieFromRand, d6FromRand, d10FromRand map [0, 1) onto 1..side
   }
 });
 
-test("reference A1: d100FromRands uses digits 0..9 and maps 0,0 to 100", () => {
-  expect(rng.d100FromRands(0, 0)).toBe(100);
-  expect(rng.d100FromRands(0, 0.999)).toBe(9);
-  expect(rng.d100FromRands(0.1, 0)).toBe(10);
-  expect(rng.d100FromRands(0.1, 0.099)).toBe(10);
-  expect(rng.d100FromRands(0.09, 0.2)).toBe(2);
-  expect(rng.d100FromRands(0.4, 0.2)).toBe(42);
-  expect(rng.d100FromRands(0.9, 0.9)).toBe(99);
-  expect(rng.d100FromRands(0.999, 0.999)).toBe(99);
-  expect(rng.d100FromRands(0.5, 0.5)).toBe(55);
+test("reference A1: d100FromRand maps [0, 1) onto 1..100 via dieFromRand(100, rand)", () => {
+  expect(rng.d100FromRand(0)).toBe(1);
+  expect(rng.d100FromRand(0.999)).toBe(100);
+  expect(rng.d100FromRand(0.5)).toBe(51);
+  expect(rng.d100FromRand(0.25)).toBe(26);
+  expect(rng.d100FromRand(0.75)).toBe(76);
 
-  // Exhaustive sweep over the 100 digit combinations (represented by exact tenths).
-  for (let tens = 0; tens < 10; tens++) {
-    for (let ones = 0; ones < 10; ones++) {
-      const expected = tens === 0 && ones === 0 ? 100 : tens * 10 + ones;
-      expect(rng.d100FromRands(tens / 10, ones / 10)).toBe(expected);
-    }
+  for (const rand of [0, 0.01, 0.05, 0.1, 0.25, 0.4, 0.5, 0.75, 0.99, 0.999999]) {
+    const value = rng.d100FromRand(rand);
+    expect(value).toBe(Math.floor(rand * 100) + 1);
+    expect(Number.isInteger(value) && value >= 1 && value <= 100).toBe(true);
   }
 });
 
@@ -45,7 +39,7 @@ test("reference A1: pure FromRand functions never call Math.random()", () => {
     expect(rng.dieFromRand(6, 0.4)).toBe(3);
     expect(rng.d6FromRand(0.4)).toBe(3);
     expect(rng.d10FromRand(0.4)).toBe(5);
-    expect(rng.d100FromRands(0.4, 0.2)).toBe(42);
+    expect(rng.d100FromRand(0.4)).toBe(41);
     expect(spy).not.toHaveBeenCalled();
   } finally {
     spy.mockRestore();
@@ -76,25 +70,26 @@ test("reference A1: d6() and d10() delegate to Math.random() and return valid di
   }
 });
 
-test("reference A1: d100() draws exactly two Math.random() values and combines tens + ones", () => {
+test("reference A1: d100() draws exactly one Math.random() value and delegates to d100FromRand", () => {
   const spy = vi.spyOn(Math, "random");
   try {
-    spy.mockReset().mockReturnValueOnce(0).mockReturnValueOnce(0);
-    expect(rng.d100()).toBe(100);
-    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockReset().mockReturnValueOnce(0);
+    expect(rng.d100()).toBe(1);
+    expect(spy).toHaveBeenCalledTimes(1);
 
-    spy.mockReset().mockReturnValueOnce(0.4).mockReturnValueOnce(0.2);
+    spy.mockReset().mockReturnValueOnce(0.41);
     expect(rng.d100()).toBe(42);
-    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy).toHaveBeenCalledTimes(1);
 
-    spy.mockReset().mockReturnValueOnce(0.1).mockReturnValueOnce(0.05);
-    expect(rng.d100()).toBe(10);
-    expect(spy).toHaveBeenCalledTimes(2);
-
-    spy.mockReset().mockReturnValueOnce(0.99).mockReturnValueOnce(0.99);
-    expect(rng.d100()).toBe(99);
-    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockReset().mockReturnValueOnce(0.999999);
+    expect(rng.d100()).toBe(100);
+    expect(spy).toHaveBeenCalledTimes(1);
   } finally {
     spy.mockRestore();
+  }
+
+  for (let i = 0; i < 200; i++) {
+    const value = rng.d100();
+    expect(Number.isInteger(value) && value >= 1 && value <= 100).toBe(true);
   }
 });

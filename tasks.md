@@ -171,11 +171,11 @@ Write **one `test(...)` per case ID below** with the case ID at the start of the
 1. Create `src/domain/rng.ts` with this API:
 
 ```ts
-// Pure conversion: a roll in [0, 1) becomes a die value.
-export function dieFromRand(sides: number, rand: number): number;          // 1..sides
-export function d6FromRand(rand: number): number;
-export function d10FromRand(rand: number): number;
-export function d100FromRands(tensRand: number, onesRand: number): number; // random numbers in [0, 1) -> digits 0..9; 0 0 => 100
+// Pure conversion: a random number in [0, 1) becomes a die value.
+export function dieFromRand(sides: number, rand: number): number; // 1..sides
+export function d6FromRand(rand: number): number;                  // 1..6
+export function d10FromRand(rand: number): number;                 // 1..10
+export function d100FromRand(rand: number): number;                // 1..100
 
 // Thin random wrappers – the only place Math.random() is called.
 export function d6(): number;
@@ -184,9 +184,8 @@ export function d100(): number;
 ```
 
 Rules:
-- `dieFromRand(sides, rand) = Math.floor(rand * sides) + 1`; `d6FromRand` and `d10FromRand` use it with `6` and `10`.
-- For `d100FromRands`, each random number (`rand`) becomes a **digit 0..9** (`Math.floor(rand * 10)`), not a 1..10 die. `0 0` → `100`; otherwise `10 * tens + ones`.
-- `d6()`, `d10()`, `d100()` call `Math.random()` and delegate to the pure functions.
+- `dieFromRand(sides, rand) = Math.floor(rand * sides) + 1`; `d6FromRand`, `d10FromRand`, and `d100FromRand` delegate to it with `6`, `10`, and `100` respectively.
+- `d6()`, `d10()`, `d100()` each call `Math.random()` **once** and pass that value to `d6FromRand`, `d10FromRand`, and `d100FromRand` respectively.
 
 2. Write `tests/rng.test.ts` yourself from the case list below (your first real test file – same `test`/`expect` pattern as T1).
 
@@ -197,16 +196,16 @@ From `../src/domain/rng` — put each ID at the start of its `test` title (`test
 - **A1-C1** `dieFromRand(6, 0)` → `1`; `d6FromRand(0)` → `1`; `d10FromRand(0)` → `1`
 - **A1-C2** `d6FromRand(0.999)` → `6`; `d10FromRand(0.999)` → `10`
 - **A1-C3** `dieFromRand(20, 0.5)` → `11`
-- **A1-C4** `d100FromRands(0, 0)` → `100`
-- **A1-C5** `d100FromRands(0.4, 0.2)` → `42`
-- **A1-C6** `d100FromRands(0.9, 0.9)` → `99`
+- **A1-C4** `d100FromRand(0)` → `1`
+- **A1-C5** `d100FromRand(0.999)` → `100`
+- **A1-C6** `d100FromRand(0.5)` → `51`
 - **A1-C7** `d6()` returns 1..6, `d10()` returns 1..10, `d100()` returns 1..100 (sample 1000 calls each, in a loop)
 
 ### Acceptance Criteria
 
 - `npm test` and `npm run typecheck` pass without errors.
 - `Math.random()` appears **only** in `d6()`, `d10()`, `d100()` – never in the `...FromRand` functions.
-- `d100()` draws **exactly two** random values.
+- `d6()`, `d10()`, `d100()` each call `Math.random()` once and delegate to their `...FromRand` function.
 
 > **Why now?** A1 is the smallest feedback loop: afterwards, tooling errors are separated from domain errors. Keeping `Math.random()` in thin wrappers makes *all* later tests plain number-in / number-out checks with no fakes or hidden state.
 

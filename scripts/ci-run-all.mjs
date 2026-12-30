@@ -22,6 +22,7 @@ import {
   findPullRequestsByBranch,
   getPullRequest,
   isCheckRunGreen,
+  githubRequest,
 } from "./lib/github.mjs";
 import { updateCiChecklist, summarizeChecklists } from "./lib/checklist.mjs";
 import {
@@ -38,7 +39,11 @@ import {
   taskIdFromBranch,
   buildCiSummaryMarkdown,
 } from "./lib/exam-plan.mjs";
-import { buildCiResultsByKey } from "./lib/ci-gates.mjs";
+import {
+  buildCiResultsByKey,
+  shouldUpdatePrHeadChecklist,
+  selectTasksToReconcileOnMain,
+} from "./lib/ci-gates.mjs";
 import { EXAM_MANIFEST, TASK_PREREQS } from "./lib/tasks-config.mjs";
 import { resolveRepoSlug, getRepoRoot } from "./lib/repo.mjs";
 import { runIssueCloseGuard } from "./guard-issue-close.mjs";
@@ -92,6 +97,171 @@ function appendStepSummary(markdown) {
   const summaryFile = process.env.GITHUB_STEP_SUMMARY;
   if (summaryFile) {
     fs.appendFileSync(summaryFile, markdown + "\n", "utf8");
+  }
+}
+
+/**
+ * On `push` to `main`, reconciles the CI checklist of any merged task PR whose
+ * issue is still open with unticked CI boxes (e.g. merged before checklist sync).
+ * Every box comes from real gate results on `main` (this job's typecheck/unit
+ * runs plus fresh reference-test runs and static checks on the merged PR).
+ * Closed issues and issues with 100% CI boxes ticked are never touched.
+ */
+async function reconcileMergedTasksOnMain(ctx) {
+  const {
+    repo,
+    repoRoot,
+    lock,
+    catalog,
+    learnerJson,
+    typecheckOk,
+    learnerTestsOk,
+    scriptTestsOk,
+    unitTestsOk,
+    mathViolations,
+    layerViolations,
+    rulebookViolations,
+  } = ctx;
+
+  const recentPrs = await githubRequest(
+    `/repos/${repo}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=20`
+  );
+  const mergedPrs = (recentPrs ?? []).filter(
+    (pr) => pr.merged_at && pr.base?.ref === "main" && taskIdFromBranch(pr.head?.ref)
+  );
+  if (mergedPrs.length === 0) return;
+
+  const candidateIssueNumbers = new Set();
+  for (const pr of mergedPrs) {
+    const taskId = taskIdFromBranch(pr.head?.ref);
+    const issueNumber = Number(lock[taskId]);
+    if (issueNumber) candidateIssueNumbers.add(issueNumber);
+  }
+
+  const issueInfoByNumber = {};
+  for (const issueNumber of candidateIssueNumbers) {
+    const issue = await getIssue(repo, issueNumber);
+    const summary = summarizeChecklists(issue.body ?? "");
+    issueInfoByNumber[issueNumber] = {
+      state: issue.state,
+      ciChecked: summary.ci.checked,
+      ciTotal: summary.ci.total,
+    };
+  }
+
+  const toReconcile = selectTasksToReconcileOnMain({
+    mergedPrs,
+    lock,
+    issueInfoByNumber,
+  });
+  if (toReconcile.length === 0) {
+    console.log("\nNo open task issues with unticked CI boxes need reconciliation on main.");
+    return;
+  }
+
+  const vitestEntry = path.join("node_modules", "vitest", "vitest.mjs");
+
+  for (const item of toReconcile) {
+    const { taskId, issueNumber, prNumber } = item;
+    console.log(`\n--- Reconciling open task issue #${issueNumber} (${taskId}) from merged PR #${prNumber} on main ---`);
+
+    const mergedPr = await getPullRequest(repo, prNumber);
+    const issue = await getIssue(repo, issueNumber);
+    if (issue.state !== "open") continue;
+
+    const taskExam = selectExamFiles({
+      currentTaskId: taskId,
+      manifest: EXAM_MANIFEST,
+      prereqs: TASK_PREREQS,
+      exists: (p) => fs.existsSync(path.join(repoRoot, p)),
+      readText: (p) => fs.readFileSync(path.join(repoRoot, p), "utf8"),
+    });
+    let taskExamTestsOk = false;
+    if (taskExam.length > 0) {
+      console.log(`Running task reference tests on main for ${taskId}:`, taskExam.map((e) => e.file).join(", "));
+      const examRun = runCommand(process.execPath, [
+        vitestEntry,
+        "run",
+        "--config",
+        "vitest.exam.config.ts",
+        ...taskExam.map((e) => e.file),
+      ]);
+      taskExamTestsOk = examRun.status === 0;
+    }
+
+    const caseIds = catalog.find((t) => t.id === taskId)?.caseIds ?? [];
+    const { caseResults, details: caseDetails } = evaluateCaseResults(learnerJson, caseIds);
+
+    const prFiles = await getPullRequestFiles(repo, prNumber);
+    const allowedFileViolations = checkAllowedChangedFiles(
+      prFiles.map((f) => f.filename),
+      String(mergedPr.head?.ref ?? item.branchName)
+    );
+    const prCommits = await getPullRequestCommits(repo, prNumber);
+    const keywordViolations = checkNoAutoCloseKeywords({
+      prTitle: mergedPr.title,
+      prBody: mergedPr.body ?? "",
+      commitMessages: prCommits.map((c) => c.commit.message),
+    });
+    const prereqViolations = [];
+    for (const prereqId of TASK_PREREQS[taskId] ?? []) {
+      const prereqIssueNumber = lock[prereqId];
+      if (!prereqIssueNumber) {
+        prereqViolations.push(`Prerequisite ${prereqId} has no issue number in tasks.lock.json`);
+        continue;
+      }
+      const prereqIssue = await getIssue(repo, prereqIssueNumber);
+      if (prereqIssue.state !== "closed") {
+        prereqViolations.push(
+          `Prerequisite ${prereqId} issue #${prereqIssueNumber} is not closed yet — prerequisite issues must close at 100% before this task can complete`
+        );
+      }
+    }
+
+    const violationsByCheck = {
+      "Math.random placement": mathViolations,
+      "Layer boundaries (fs / fetch / hidden clocks)": layerViolations,
+      "Rulebook untracked": rulebookViolations,
+      "Allowed changed files on task branch": allowedFileViolations,
+      "No auto-close keywords": keywordViolations,
+      "Prerequisite issues closed": prereqViolations,
+    };
+    const staticCheckOk = Object.values(violationsByCheck).every((v) => v.length === 0);
+
+    const resultsByKey = buildCiResultsByKey({
+      typecheck: typecheckOk,
+      unitTests: unitTestsOk,
+      examTests: taskExamTestsOk,
+      staticCheck: staticCheckOk,
+      caseResults,
+    });
+
+    const updatedBody = updateCiChecklist(issue.body ?? "", resultsByKey);
+    if (updatedBody !== issue.body) {
+      await updateIssue(repo, issueNumber, { body: updatedBody });
+      console.log(`Updated CI checklist on issue #${issueNumber} (${taskId}) via main push reconcile.`);
+    }
+
+    const summary = summarizeChecklists(updatedBody);
+    const gateStatuses = {
+      "Typecheck (`npm run typecheck`)": typecheckOk,
+      "Learner tests (`npm test`)": learnerTestsOk,
+      "Grader script tests (`node --test`)": scriptTestsOk,
+      "Grader reference tests (`exam-tests/`)": taskExamTestsOk,
+      "Static & policy checks": staticCheckOk,
+    };
+    const labels = (issue.labels ?? []).map((l) => (typeof l === "string" ? l : l.name));
+    const markdown = buildCiSummaryMarkdown({
+      taskId,
+      resultsByKey,
+      caseDetails,
+      violationsByCheck,
+      summary,
+      gateStatuses,
+      labels,
+    });
+    await upsertStickyComment(repo, issueNumber, "<!-- ci-status-comment -->", markdown);
+    appendStepSummary(markdown);
   }
 }
 
@@ -286,12 +456,28 @@ async function main() {
     "Static & policy checks": staticOk,
   };
 
-  // 3. Update task issue checklist ONLY on pull_request runs matching exact PR head SHA.
-  //    Never on `push` to main, and never on stale (superseded) PR commits.
-  const isCurrentPrHead = pr && pr.head.sha === process.env.GITHUB_SHA;
+  // 3. Update task issue checklist ONLY on pull_request runs whose tested commit
+  //    matches the PR's live head SHA on GitHub (never on stale/superseded commits).
+  //    Why `git rev-parse HEAD` instead of GITHUB_SHA: on pull_request events
+  //    GitHub sets GITHUB_SHA to a temporary merge-preview commit, whereas ci.yml
+  //    checks out pull_request.head.sha. Comparing pr.head.sha to GITHUB_SHA
+  //    always mismatches and wrongly skips every PR checklist update.
   const issueNumberForTask = currentTaskId ? lock[currentTaskId] : null;
+  const testedSha = runCommand("git", ["rev-parse", "HEAD"], true).stdout.trim();
+  let livePrHeadSha = null;
+  if (pr) {
+    const livePr = await getPullRequest(repo, pr.number);
+    livePrHeadSha = livePr.head?.sha ?? null;
+  }
+  const checklistDecision = shouldUpdatePrHeadChecklist({
+    eventName,
+    currentTaskId,
+    issueNumber: issueNumberForTask,
+    testedSha,
+    livePrHeadSha,
+  });
 
-  if (pr && currentTaskId && issueNumberForTask && isCurrentPrHead) {
+  if (checklistDecision.update) {
     const issue = await getIssue(repo, issueNumberForTask);
     const updatedBody = updateCiChecklist(issue.body ?? "", resultsByKey);
     if (updatedBody !== issue.body) {
@@ -318,10 +504,8 @@ async function main() {
     await upsertStickyComment(repo, pr.number, "<!-- ci-status-comment -->", markdown);
     appendStepSummary(markdown);
   } else {
-    if (pr && currentTaskId && issueNumberForTask && !isCurrentPrHead) {
-      console.log(
-        `Skipping issue checklist update: PR head ${pr.head.sha} != GITHUB_SHA ${process.env.GITHUB_SHA} (stale run).`
-      );
+    if (pr && currentTaskId && issueNumberForTask) {
+      console.log(`Skipping issue checklist update: ${checklistDecision.reason}`);
     }
     let summary = { ci: { checked: 0, total: 0 }, grader: { checked: 0, total: 0 }, allBoxesChecked: false, uncheckedTexts: [] };
     if (issueNumberForTask) {
@@ -343,6 +527,25 @@ async function main() {
     if (pr && !currentTaskId) {
       await upsertStickyComment(repo, pr.number, "<!-- ci-status-comment -->", markdown);
     }
+  }
+
+  // 4. On pushes to main, reconcile any merged task PR whose issue is still open
+  //    with unticked CI boxes, using real gate results on main.
+  if (eventName === "push") {
+    await reconcileMergedTasksOnMain({
+      repo,
+      repoRoot,
+      lock,
+      catalog,
+      learnerJson,
+      typecheckOk,
+      learnerTestsOk,
+      scriptTestsOk,
+      unitTestsOk,
+      mathViolations,
+      layerViolations,
+      rulebookViolations,
+    });
   }
 
   // Save machine-readable CI report locally (gitignored) for debugging.

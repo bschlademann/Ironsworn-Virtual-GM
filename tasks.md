@@ -88,7 +88,7 @@ test("1 + 1 is 2", () => {
 
 | | |
 |---|---|
-| **Status** | open |
+| **Status** | closed (100%) |
 | **Prerequisite** | T1 closed (100%) |
 | **Duration** | ~35 min |
 | **Goal** | Learn how Zod validates untrusted data and gives you TypeScript types for free. |
@@ -894,7 +894,7 @@ Put each ID at the start of your `test` title (`test("A10-C1: ...", ...)`). CI t
 | Task | Issue | Date | Points (0–10) | Status | Grader notes |
 |---|---|---|---|---|---|
 | T1 | #2 | 2026-12-29 | 10 | closed (100%) | PR #1 merged (merge `713cc6d`); 5/5 Vitest cases green, typecheck clean, strict options, explained Expected/Received; graded pre-CI |
-| T2 | #3 | | | open | |
+| T2 | #3 | 2026-12-30 | 10 | closed (100%) | PR #15 merged (merge `1b161d5`); 19/19 learner tests + reference tests green, typecheck clean, CI 14/14 + grader 4/4 |
 | A1 | #4 | | | open | |
 | A2 | #5 | | | open | |
 | A3 | #6 | | | open | |
